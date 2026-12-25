@@ -32,7 +32,21 @@ jobs:
         with:
           enable-cache: true
       - run: uv export --locked --format requirements-txt --no-emit-workspace --no-hashes -q > requirements.txt
-      - run: uvx pip-audit@2.9.0 --disable-pip --no-deps -r requirements.txt
+      # Ignored one by one, because no fixed release exists (checked 2026-12-25). Any other advisory still fails.
+      # Remove an entry once a release fixes it.
+      - name: known-vulnerable Python packages
+        run: |
+          ignored=(
+            # orjson, latest 3.13.0 affected. Only LangGraph and LangSmith bring it in; our code does not call it,
+            # LangGraph's SQLite store or its remote client, and LangSmith is not configured.
+            PYSEC-2026-4403 # loads(): a key whose hash collides can replace another key
+            PYSEC-2026-4404 # dumps(): heap overflow, strings followed by numbers
+            PYSEC-2026-4405 # loads(): use after free with a released memoryview
+            PYSEC-2026-4406 # dumps(): heap overflow, closing nested arrays
+            # pillow, latest 13.0.0 affected. We open and draw images but never use ImageMath.
+            GHSA-rr9w-vmjp-9cg9 # ImageMath: integer division can crash the process
+          )
+          uvx pip-audit@2.9.0 --disable-pip --no-deps -r requirements.txt "${ignored[@]/#/--ignore-vuln=}"
       - name: no credential-shaped strings in tracked files
         run: git ls-files -z -- . ':!targets' | xargs -0 uv run python scripts/check_secrets.py
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
