@@ -1044,3 +1044,16 @@ The four stacked plates on the home page are replaced by two connected drawings,
   multiplies the average run cost from the headline evaluation runs by a chosen number of runs; run budgets are
   read from `configs/agent_types` and `pipeline/budget.py` at build time. No hosted or paid plan exists, and the page
   says so. The header and footer moved to `Chrome.tsx`, shared by both pages.
+
+## Gemini as a bring-your-own LLM (2026-12-25)
+
+- **Provider** `gemini` (ADR 0007 addendum, PLAN A14): settings, capability and price table, request fields for the
+  chat factory and the LLM decider, key redaction, `doctor`, and `GeminiChat` for thought signatures and thinking tokens.
+- **Blank keys**: a `KEY=` line in `.env` counted as a credential, so a fresh copy of `.env.example` resolved the LLM,
+  Clef, Jira, chat and the GitHub App to live with empty keys. Blank now means not set.
+- The run report no longer says "via OpenRouter" whatever the provider.
+- **LLM decider**: each call is cut off after 180 s and retried, as for the agents. A busy Gemini host held one open for
+  minutes; the client's own limit is 10 minutes.
+- **Live** (`gemini-4-hydrogen`, free tier): tool loop, structured output and one decision passed. Tests marked `live`
+  are in `packages/llm/tests/test_gemini.py`. The site lists Gemini and says that no full run has used it.
+- **Open**: a pipeline run on Gemini. The free tier's 5 requests a minute may be too few for one.

@@ -1,7 +1,7 @@
 """LLM baseline decider: the same questions answered by the configured LLM with verbalised probabilities.
 
-Uses Typesafe's ``system-one-adapter`` with an OpenAI-compatible provider pointed at GroqCloud or
-OpenRouter. This is ablation (1) "no Clef" and the circuit-breaker fallback. The default models are
+Uses Typesafe's ``system-one-adapter`` with an OpenAI-compatible provider pointed at GroqCloud,
+OpenRouter or Gemini. This is ablation (1) "no Clef" and the circuit-breaker fallback. The default models are
 text-only, so images are dropped (and the drop is reported via ``last_note``).
 """
 
@@ -25,7 +25,7 @@ from system_one_adapter.providers.openai import (  # pyright: ignore[reportPriva
 )
 from typesafe_sdk import TypeSafeError
 
-from debugassist.core.llm_models import model_info
+from debugassist.core.llm_models import billed_output_tokens, model_info
 from debugassist.core.settings import LLMProvider, Mode, Settings
 from debugassist.decisions.schema import ClefRequest, ClefResponse, ClefTransientError, Usage
 
@@ -37,9 +37,9 @@ def extra_body(
 
     OpenRouter: default routing sometimes lands on hosts whose gpt-oss structured output degenerates
     into whitespace; requiring every parameter and pinning tested hosts avoids that (PLAN.md A1).
-    GroqCloud takes `reasoning_effort` as a top-level field.
+    GroqCloud and Gemini take `reasoning_effort` as a top-level field.
     """
-    if provider == "groq":
+    if provider != "openrouter":
         return {"reasoning_effort": reasoning_effort} if reasoning_effort else {}
     body: dict[str, Any] = {
         "provider": {"require_parameters": True, "allow_fallbacks": True}
@@ -77,18 +77,29 @@ class CompatProvider(AsyncOpenAIProvider):
                     "json_schema": {"name": "evaluation", "schema": schema, "strict": True},
                 }
             record_request(kwargs, api=self.api)
-            response = cast(Any, await self._client.chat.completions.create(**kwargs))
+            try:
+                async with asyncio.timeout(CALL_TIMEOUT_S):
+                    response = cast(Any, await self._client.chat.completions.create(**kwargs))
+            except TimeoutError as exc:
+                raise TypeSafeError(f"chat completion timed out after {CALL_TIMEOUT_S:g}s") from exc
         finish = response.choices[0].finish_reason
         record_response(response, finish_reason=finish)
         if finish not in ("stop", None):
             raise TypeSafeError(f"chat completion did not complete: {finish}")
+        usage = response.usage
         return ProviderResult(
             text=response.choices[0].message.content or "",
-            input_tokens=getattr(response.usage, "prompt_tokens", None),
-            output_tokens=getattr(response.usage, "completion_tokens", None),
+            input_tokens=getattr(usage, "prompt_tokens", None),
+            output_tokens=billed_output_tokens(
+                usage.prompt_tokens, usage.completion_tokens, usage.total_tokens
+            )
+            if usage
+            else None,
         )
 
 
+# Wall clock per call, as for the agents: a busy host can hold a request open, and the client waits 10 minutes.
+CALL_TIMEOUT_S = 180.0
 RATE_LIMIT_BACKOFF_S = (5.0, 15.0, 30.0)
 _RETRYABLE = re.compile(
     r"\b(429|5\d\d)\b|rate.?limit|timed? ?out|overloaded|connection (error|reset|refused)", re.I

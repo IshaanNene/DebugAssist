@@ -44,6 +44,16 @@ const SLOTS: Slot[] = [
           [".env", "GROQ_CLOUD_API="],
         ],
       },
+      {
+        name: "Gemini",
+        icon: "brain",
+        note: "Works with Google's API directly. Checked live with small calls; no full run yet. The free tier allows about five requests a minute.",
+        lines: [
+          [".env", "LLM_PROVIDER=gemini"],
+          [".env", "LLM_MODEL=gemini-4-hydrogen"],
+          [".env", "GEMINI_API_KEY="],
+        ],
+      },
     ],
   },
   {

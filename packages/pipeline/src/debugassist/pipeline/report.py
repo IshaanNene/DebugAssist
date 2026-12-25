@@ -375,7 +375,7 @@ def render(run_id: str) -> str:
     # ---- LLM usage
     a('<section class="card"><h2>LLM usage</h2>')
     a(
-        f'<p class="note">Model{"s" if len(models) > 1 else ""}: {", ".join(f"<code>{_e(m)}</code>" for m in models)} via OpenRouter. '
+        f'<p class="note">Model{"s" if len(models) > 1 else ""}: {", ".join(f"<code>{_e(m)}</code>" for m in models)}. '
         "Agents run with their own sandboxed tools (read, grep, edit, run tests in a network-less container) and MCP servers "
         "(crash analytics, code search, git history, feature flags).</p>"
     )

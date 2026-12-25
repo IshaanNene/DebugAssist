@@ -60,3 +60,14 @@ def test_the_suite_sees_no_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     from debugassist.core.settings import get_settings
 
     assert set(get_settings().modes().values()) == {Mode.MOCK}
+
+
+def test_a_blank_key_is_not_a_credential(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A fresh copy of .env.example (`KEY=` lines) once resolved every integration to live with empty keys."""
+    example = Path(__file__).resolve().parents[3] / ".env.example"
+    monkeypatch.setitem(Settings.model_config, "env_file", str(example))
+    assert set(Settings().modes().values()) == {Mode.MOCK}
+    env = tmp_path / ".env"
+    env.write_text("GROQ_CLOUD_API=\nOPEN_ROUTER_API_KEY=\nGEMINI_API_KEY=k\n")
+    monkeypatch.setitem(Settings.model_config, "env_file", str(env))
+    assert Settings().provider() == "gemini" and Settings().mode(Integration.LLM) is Mode.LIVE

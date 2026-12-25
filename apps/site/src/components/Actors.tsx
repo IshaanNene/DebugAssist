@@ -24,7 +24,7 @@ const ACTORS: { name: string; does: string; text: string; tone: Tone; icon: Icon
     text: "They read the evidence, explain the defect, and write the test and the fix. They never choose the next step.",
     tone: "llm",
     icon: "prompt",
-    swap: "OpenRouter or GroqCloud",
+    swap: "OpenRouter, GroqCloud or Gemini",
   },
 ];
 

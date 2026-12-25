@@ -17,12 +17,14 @@ from dotenv import dotenv_values
 from pydantic import AliasChoices, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-LLMProvider = Literal["groq", "openrouter"]
+LLMProvider = Literal["groq", "openrouter", "gemini"]
 # Best free choice per provider (2026-10-04): gpt-oss-120b on GroqCloud's free plan (tools, strict
 # structured outputs, reasoning effort); Nemotron 3 Ultra free on OpenRouter (no credits needed).
+# Gemini (2026-12-25): the 4 series model Google describes as built for everyday coding and agentic work.
 DEFAULT_MODELS: dict[LLMProvider, str] = {
     "groq": "openai/gpt-oss-120b",
     "openrouter": "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "gemini": "gemini-4-hydrogen",
 }
 
 
@@ -45,10 +47,13 @@ class Integration(StrEnum):
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    # A blank `KEY=` line means "not set": a fresh copy of .env.example must stay in mock mode.
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", extra="ignore", env_ignore_empty=True
+    )
 
-    # LLM reasoning over OpenAI-compatible APIs: GroqCloud or OpenRouter (PLAN.md A1, A11, A12).
-    # LLM_PROVIDER picks one explicitly; otherwise GroqCloud when its key is set, else OpenRouter.
+    # LLM reasoning over OpenAI-compatible APIs: GroqCloud, OpenRouter or Gemini (PLAN.md A1, A11, A12, A14).
+    # LLM_PROVIDER picks one explicitly; otherwise the first with a key, in that order.
     llm_provider: LLMProvider | None = None
     groq_api_key: SecretStr | None = Field(
         default=None, validation_alias=AliasChoices("groq_cloud_api", "groq_api_key")
@@ -56,6 +61,8 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     open_router_api_key: SecretStr | None = None
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    gemini_api_key: SecretStr | None = None
+    gemini_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai/"
     # Default model per provider (DEFAULT_MODELS) unless LLM_MODEL is set.
     llm_model: str | None = None
     # Groq's free plan allows 8K tokens per minute per model and counts part of max_completion_tokens
@@ -76,16 +83,32 @@ class Settings(BaseSettings):
     def provider(self) -> LLMProvider:
         if self.llm_provider is not None:
             return self.llm_provider
-        return "groq" if self.groq_api_key is not None else "openrouter"
+        if self.groq_api_key is not None:
+            return "groq"
+        if self.open_router_api_key is None and self.gemini_api_key is not None:
+            return "gemini"
+        return "openrouter"
 
     def model(self) -> str:
         return self.llm_model or DEFAULT_MODELS[self.provider()]
 
     def llm_base_url(self) -> str:
-        return self.groq_base_url if self.provider() == "groq" else self.openrouter_base_url
+        match self.provider():
+            case "groq":
+                return self.groq_base_url
+            case "gemini":
+                return self.gemini_base_url
+            case "openrouter":
+                return self.openrouter_base_url
 
     def llm_api_key(self) -> SecretStr | None:
-        return self.groq_api_key if self.provider() == "groq" else self.open_router_api_key
+        match self.provider():
+            case "groq":
+                return self.groq_api_key
+            case "gemini":
+                return self.gemini_api_key
+            case "openrouter":
+                return self.open_router_api_key
 
     def max_output_tokens(self) -> int:
         if self.llm_max_output_tokens is not None:

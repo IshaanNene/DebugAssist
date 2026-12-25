@@ -23,7 +23,7 @@ PORTS = {
     6006: "Phoenix",
 }
 KEYS = {
-    "an LLM key": ("OPEN_ROUTER_API_KEY", "GROQ_CLOUD_API"),
+    "an LLM key": ("OPEN_ROUTER_API_KEY", "GROQ_CLOUD_API", "GEMINI_API_KEY"),
     "Clef (Workers AI)": ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_KEY"),
     "GitHub pushes": ("GITHUB_TOKEN",),
 }

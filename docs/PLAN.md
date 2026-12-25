@@ -20,6 +20,7 @@ the amendments in the archived plan, which PROGRESS and the ADRs cite.
 | A7 | **Clef** on Cloudflare Workers AI (`clef`, `clef-flash`), envelope verified live. The token is IP-restricted and expires 2026-11-03, so CI uses the mock decider. | `packages/decisions` |
 | A9 | `miniride-client` is **public**, `miniride-services` **private**. A clone skips the private submodule (`update = none`), runs every test and regenerates the evaluation report; the live stack and demos need access. | `.gitmodules`, README › Quickstart |
 | A11–A13 | **Provider and model are configuration**: OpenRouter or GroqCloud (`LLM_PROVIDER`, `LLM_MODEL`); currently **OpenRouter `openai/gpt-6-luna`**, after `gpt-oss-120b` and Nemotron (free, but one overloaded host). Capabilities and prices come from `core.llm_models.model_info`. | ADR 0007, `.env` |
+| A14 | **Gemini added as a third provider** (user decision, 2026-12-25): `LLM_PROVIDER=gemini`, default `gemini-4-hydrogen`. Checked live with small calls, no pipeline run yet; the current provider and model stay as in A13. | ADR 0007 addendum |
 | — | **Chat is a Discord webhook** (or a mock inbox) instead of Slack, which needed a paid workspace. Never exercised live. | `packages/integrations/.../chat.py` |
 | — | **Python 3.13**, uv workspace, shared `debugassist.*` namespace; **ground truth in `groundtruth/`**, outside the target repos and never mounted into a sandbox. | ADR 0005, `groundtruth/` |
 
