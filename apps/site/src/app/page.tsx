@@ -1,8 +1,11 @@
 import { LiveRun, Motion, Shortcuts } from "@/components/client";
+import { Actors } from "@/components/Actors";
+import { Bring } from "@/components/Bring";
 import { CoreStack } from "@/components/CoreStack";
 import { Features } from "@/components/Features";
 import { Loop } from "@/components/Loop";
 import { Results } from "@/components/Results";
+import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { SystemMap } from "@/components/SystemMap";
 import { Box, Button, Dot, GH, H2, Lead, Mark, doc } from "@/components/ui";
 import {
@@ -83,33 +86,7 @@ export default function Home() {
         )
       )}
 
-      <header className="site-header sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
-        <div className={`${COL} flex h-12 items-center justify-between`}>
-          <a href="#" className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-[-0.02em]">
-            <span className="grid h-5 w-5 place-items-center border border-t1 bg-mark font-mono text-[10px]">D</span>
-            DebugAssist
-          </a>
-          <nav className="hidden gap-6 text-[13px] text-t3 md:flex">
-            {[
-              ["#how", "How it works"],
-              ["#architecture", "Architecture"],
-              ["#features", "Features"],
-              ["#results", "Results"],
-              ["#tokens", "Tokens"],
-              ["#stack", "Stack"],
-              ["#faq", "FAQ"],
-            ].map(([h, t]) => (
-              <a key={h} className="relative py-1 transition-colors hover:text-t1" href={h}>
-                {t}
-              </a>
-            ))}
-          </nav>
-          <Button href={GH} hint="G">
-            GitHub
-          </Button>
-        </div>
-        <div aria-hidden className="progress absolute inset-x-0 -bottom-px h-[2px] bg-t1" />
-      </header>
+      <SiteHeader />
 
       <main>
         {/* ── hero ── */}
@@ -194,20 +171,20 @@ export default function Home() {
           </section>
         </div>
 
-        {/* ── statement, lit word by word as you scroll ── */}
-        <section className={`${COL} pt-[140px]`}>
-          <div className="font-mono text-[11px] uppercase tracking-[0.06em] text-t3">The principle</div>
-          <p
-            data-scrub="0.9,0.5"
-            className="mt-5 max-w-[22ch] font-display text-[34px] font-medium leading-[1.12] tracking-[-0.03em] text-t1 sm:text-[48px] md:text-[60px]"
-            style={{ ["--n" as string]: STATEMENT.split(" ").length }}
-          >
-            {STATEMENT.split(" ").map((w, i) => (
-              <span key={i} className="word" style={v(i)}>
-                {w}{" "}
-              </span>
-            ))}
-          </p>
+        {/* ── the principle: three actors, and what each may do ── */}
+        <section id="principle" className={`${COL} pt-[140px]`}>
+          <div className="grid gap-12 lg:grid-cols-[1fr_1.15fr] lg:gap-20">
+            <div className="lg:sticky lg:top-28 lg:self-start">
+              <H2>
+                The plan is code, <Mark>not a prompt.</Mark>
+              </H2>
+              <Lead className="mt-5 lg:max-w-[40ch]">
+                Three kinds of work, kept apart. Code owns the order and the writes, so swapping a model never changes
+                what the system is allowed to do.
+              </Lead>
+            </div>
+            <Actors />
+          </div>
         </section>
 
         {/* ── the loop, pinned while you scroll through its four phases ── */}
@@ -216,9 +193,8 @@ export default function Home() {
             Investigate, fix, prove — <Mark>repeat.</Mark>
           </H2>
           <Lead className="mt-5">
-            Four phases, twelve steps, always in this order. Clef makes each judgement call with a probability,
-            LLM agents reason and write code, and deterministic code performs every write — behind a policy
-            gate.
+            Four phases, always in this order. The colored tiles on each block show who does the work there: code, a
+            decider or an LLM agent.
           </Lead>
           <div className="mt-10">
             <Loop />
@@ -241,6 +217,33 @@ export default function Home() {
           <div className="mt-24 lg:mt-[80px]">
             <CoreStack templates={f.templates} gh={GH} />
           </div>
+        </section>
+
+        {/* ── bring your own: swap a module, get its settings ── */}
+        <section id="bring" className={`${COL} pt-[140px]`}>
+          <H2>
+            Bring your own LLM. <br className="hidden sm:block" />
+            <Mark>Swap the rest.</Mark>
+          </H2>
+          <Lead className="mt-5">
+            Six parts plug into the core, and each one is a setting. Pick yours and copy the result. DebugAssist
+            itself runs on your machines.
+          </Lead>
+          <div className="mt-12 lg:mt-6">
+            <Bring />
+          </div>
+          <p className="mt-6 max-w-[72ch] text-[15px] leading-[1.6] text-t3">
+            Want a decider that isn&apos;t listed? It is one Python class that answers a typed question with
+            probabilities:{" "}
+            <a className="text-t1 underline decoration-line-dash underline-offset-4 hover:decoration-current" href={doc("packages/decisions/src/debugassist/decisions/backends/base.py")}>
+              see the interface
+            </a>
+            . Ollama, vLLM and LiteLLM are{" "}
+            <a className="text-t1 underline decoration-line-dash underline-offset-4 hover:decoration-current" href={doc("docs/ROADMAP.md")}>
+              on the roadmap
+            </a>
+            , not built.
+          </p>
         </section>
 
         {/* ── features ── */}
@@ -639,26 +642,6 @@ export default function Home() {
           </section>
         )}
 
-        {/* ── stack ── */}
-        <section id="stack" className={`${COL} pt-[140px]`}>
-          <H2>
-            Works with <Mark>your stack.</Mark>
-          </H2>
-          <Lead className="mt-5">
-            Any OpenAI-compatible model, OpenTelemetry for telemetry, MCP for evidence. Every integration has a mock, so
-            the whole pipeline runs without a single key.
-          </Lead>
-          <div className="mt-12">
-            <Pills title={`Evidence · ${f.mcpServers} MCP servers · ${f.mcpTools} tools`} items={["crash analytics", "code search", "git history", "feature flags", "bug reports", "logging", "tracing", "metrics & profiles", "incidents", "releases", "Jira"]} stack="first" />
-            <div className="-mt-px grid md:grid-cols-2">
-              <Pills title="Models & decisions" items={["Cloudflare Clef", "OpenRouter", "GroqCloud", "OpenAI-compatible", "LangGraph", "LangChain"]} stack="middle" />
-              <Pills title="Telemetry" items={["OpenTelemetry", "Jaeger", "Loki", "Prometheus", "Phoenix", "Langfuse"]} stack="middle" className="md:-ml-px" />
-            </div>
-            <Pills title="Target languages & tools" items={["TypeScript · React", "Python · FastAPI", "Go", "Playwright", "GitHub", "GitHub App", "Unleash", "Docker"]} stack="middle" />
-            <Pills title="On the roadmap" items={["LiteLLM", "Ollama · vLLM", "Promptfoo", "Inspect AI", "GlitchTip", "SWE-bench Lite"]} stack="last" muted />
-          </div>
-        </section>
-
         {/* ── open ── */}
         <section id="open" className={`${COL} pt-[140px]`}>
           <H2>
@@ -734,32 +717,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="mt-[140px] overflow-hidden border-t border-line">
-        <div className={`${COL} grid gap-8 py-12 text-[12.5px] sm:grid-cols-4`}>
-          <div className="sm:col-span-1">
-            <div className="flex items-center gap-2 font-display text-[14px] font-semibold">
-              <span className="grid h-4 w-4 place-items-center border border-t1 bg-mark font-mono text-[9px]">D</span>
-              DebugAssist
-            </div>
-            <p className="mt-2 text-t3">MIT licensed, independent open-source project.</p>
-          </div>
-          <FooterCol title="Project" links={[["GitHub", GH], ["README", doc("README.md")], ["Latest report", report]]} />
-          <FooterCol title="Docs" links={[["Lessons learned", doc("docs/LESSONS.md")], ["Roadmap", doc("docs/ROADMAP.md")], ["MCP servers", doc("docs/mcp.md")]]} />
-          <FooterCol title="Process" links={[["Architecture", doc("docs/ARCHITECTURE.md")], ["Decisions", `${GH}/tree/main/docs/adr`], ["Progress", doc("docs/PROGRESS.md")]]} />
-        </div>
-        <div className="border-t border-line">
-          <div className={`${COL} py-4 text-[11.5px] text-t4`}>
-            Not affiliated with Uber, Cloudflare, OpenAI, OpenRouter, Groq or any company named here; names indicate
-            integrations only.
-          </div>
-        </div>
-        {/* the wordmark rises out of the page edge as you reach the bottom */}
-        <div aria-hidden className="h-[13vw] max-h-[190px] select-none overflow-hidden" data-scrub="1,1">
-          <div className="rise">
-            <div className="wordmark mx-auto w-max pt-[1vw] font-display font-semibold tracking-[-0.05em]">DebugAssist</div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter report={report} />
     </>
   );
 }
@@ -839,9 +797,6 @@ function ArmCompare({ arms, report }: { arms: ContextArm[]; report: string }) {
   );
 }
 
-const STATEMENT =
-  "The plan is code, not a prompt. Models never choose the next step. Clef makes every judgement call with a probability, agents reason and write the code, and deterministic code performs every write.";
-
 const STACK: [string, string][] = [
   ["Vitals", "crash analytics"],
   ["BugDrop", "bug reports"],
@@ -878,25 +833,6 @@ const FAQ: [string, string][] = [
   ["Is it affiliated with Uber, Cloudflare or anyone named here?", "No. It is an independent project inspired by a public talk on MCP-powered crash investigation. Vitals and BugDrop are its own stand-ins for crash analytics and in-app bug reports."],
 ];
 
-function Pills({ title, items, muted, stack, className = "" }: { title: string; items: string[]; muted?: boolean; stack?: "first" | "middle" | "last"; className?: string }) {
-  return (
-    <Box stack={stack} stripes={muted} className={`p-6 ${className}`}>
-      <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-t3">{title}</div>
-      <div className="mt-4 flex flex-wrap gap-1.5">
-        {items.map((i, k) => (
-          <span
-            key={i}
-            className={`fx inline-flex h-8 items-center border px-3 text-[13px] transition-colors ${muted ? "border-dashed border-line-dash bg-surface text-t3" : "border-line bg-surface text-t2 hover:border-line-strong hover:bg-mark/40"}`}
-            style={{ ["--i" as string]: k * 0.5 }}
-          >
-            {i}
-          </span>
-        ))}
-      </div>
-    </Box>
-  );
-}
-
 function Col({ title, items, i }: { title: string; items: [string, string | null][]; i: number }) {
   return (
     <div className="spot fx bg-surface p-6" style={{ ["--i" as string]: i }}>
@@ -913,23 +849,6 @@ function Col({ title, items, i }: { title: string; items: [string, string | null
             ) : (
               t
             )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <div>
-      <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-t4">{title}</div>
-      <ul className="mt-2 space-y-1.5">
-        {links.map(([t, h]) => (
-          <li key={t}>
-            <a className="text-t3 hover:text-t1" href={h}>
-              {t}
-            </a>
           </li>
         ))}
       </ul>

@@ -101,7 +101,24 @@ export interface Results {
   ablation: Ablation | null;
   ours: Record<string, boolean>;
   stats: { label: string; value: string; tone: "cyan" | "green" | "violet" | "amber" | "muted" }[];
+  costs: RunCosts;
   catalog: { total: number; code: number; notOurs: number; evaluated: number };
+}
+
+/** What the headline runs cost: model spend only, agents and decisions, in US dollars per run. */
+export interface RunCosts {
+  runs: number;
+  bugs: number;
+  median: number;
+  mean: number;
+  meanAgents: number;
+  meanDecisions: number;
+  min: number;
+  max: number;
+  p90: number; // nine runs in ten cost this or less
+  perFix: number; // all spend on code bugs, failed runs included, per validated fix
+  from: string; // first and last day the runs were made
+  to: string;
 }
 
 const yes = (v: string) => v === "True";
@@ -237,6 +254,23 @@ export function results(model = "gpt-6-luna"): Results {
   const hidden = runs.filter((r) => r.hidden_tests === "True" || r.hidden_tests === "False");
   const costs = runs.map((r) => Number(r.usd)).sort((a, b) => a - b);
   const median = costs.length ? costs[Math.floor(costs.length / 2)] : 0;
+  const sum = (rs: Row[], k: string) => rs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+  const fixed = code.filter((r) => yes(r.validated)).length;
+  const days = runs.map((r) => stamp(r.eval || "")).filter(Boolean).sort();
+  const runCosts: RunCosts = {
+    runs: n,
+    bugs: headline.bugs.length,
+    median,
+    mean: sum(runs, "usd") / (n || 1),
+    meanAgents: sum(runs, "llm_usd") / (n || 1),
+    meanDecisions: sum(runs, "clef_usd") / (n || 1),
+    min: costs[0] ?? 0,
+    max: costs[costs.length - 1] ?? 0,
+    p90: costs[Math.max(0, Math.ceil(costs.length * 0.9) - 1)] ?? 0,
+    perFix: fixed ? sum(code, "usd") / fixed : 0,
+    from: days[0] ?? "",
+    to: days[days.length - 1] ?? "",
+  };
   const frac = (a: number, b: number) => (headline.seeds > 1 ? `${Math.round((100 * a) / (b || 1))}%` : `${a}/${b}`);
 
   // Re-run panels: arms before the headline compare with the first run; arms after it with the headline run.
@@ -275,6 +309,7 @@ export function results(model = "gpt-6-luna"): Results {
     arms: order.filter((a) => a !== headArm && isRerun(a)).map(panel),
     ablation: ablation(order.filter((a) => a.startsWith("no-clef")).pop(), armRows, latest, ours),
     ours,
+    costs: runCosts,
     stats: [
       { label: "root cause right or close", value: frac(near, n), tone: "cyan" },
       { label: "root cause exact", value: frac(exact, n), tone: "green" },
@@ -643,4 +678,19 @@ export function bisectReplay(): BisectCase[] {
       result: found.length ? "found" : (runs[0]?.result ?? ""),
     };
   });
+}
+
+/** Spending limits in the code: what one run may spend by default, and the ceiling no setting of a repository's
+ *  own can lift. */
+export function budgets(): { run: number; hardCap: number } {
+  const dir = path.join(ROOT, "configs", "agent_types");
+  const runs = fs
+    .readdirSync(dir)
+    .filter((f) => f.endsWith(".yaml"))
+    .map((f) => Number(fs.readFileSync(path.join(dir, f), "utf8").match(/^run_budget_usd:\s*([\d.]+)/m)?.[1]))
+    .filter((n) => n > 0);
+  const src = fs.readFileSync(path.join(ROOT, "packages", "pipeline", "src", "debugassist", "pipeline", "budget.py"), "utf8");
+  const hardCap = Number(src.match(/^HARD_CAP_USD = \(?\s*([\d.]+)/m)?.[1]);
+  if (!runs.length || !hardCap) throw new Error("run budgets not found: the pricing page reads them from the code");
+  return { run: Math.max(...runs), hardCap };
 }
