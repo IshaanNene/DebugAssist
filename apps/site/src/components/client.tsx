@@ -40,7 +40,7 @@ export function Motion() {
       },
       { rootMargin: "0px 0px -12% 0px", threshold: 0.05 },
     );
-    const REVEAL = ".fx, .wave, .grow, .typed, [data-count]";
+    const REVEAL = ".fx, .wave, .grow, .typed, .isomap, [data-count]";
     const watch = (root: ParentNode) =>
       root.querySelectorAll<HTMLElement>(REVEAL).forEach((el) => {
         if (el.dataset.in === undefined) io.observe(el);

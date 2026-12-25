@@ -1,8 +1,9 @@
 import { LiveRun, Motion, Shortcuts } from "@/components/client";
-import { Architecture } from "@/components/Architecture";
+import { CoreStack } from "@/components/CoreStack";
 import { Features } from "@/components/Features";
 import { Loop } from "@/components/Loop";
 import { Results } from "@/components/Results";
+import { SystemMap } from "@/components/SystemMap";
 import { Box, Button, Dot, GH, H2, Lead, Mark, doc } from "@/components/ui";
 import {
   contextArms,
@@ -224,17 +225,21 @@ export default function Home() {
           </div>
         </section>
 
-        {/* ── architecture: four plates that pull apart as you scroll ── */}
+        {/* ── architecture: the system on one map, then its core pulled apart ── */}
         <section id="architecture" className={`${COL} pt-[140px]`}>
-          <H2>
-            One system, <Mark>four layers.</Mark>
-          </H2>
-          <Lead className="mt-5">
-            Problems surface at the bottom and rise; agents only see the world through evidence tools; every action
-            leaves through the top, behind a policy gate.
-          </Lead>
-          <div className="mt-10">
-            <Architecture servers={f.mcpServers} tools={f.mcpTools} />
+          <div className="relative z-10 lg:-mb-[70px]">
+            <H2>
+              From crash to fix, <br className="hidden sm:block" />
+              <Mark>on one map.</Mark>
+            </H2>
+            <Lead className="mt-5 lg:max-w-[38ch]">
+              Signals come in at one end. Agents see them only through evidence tools, and every write leaves at the
+              other, behind a policy gate.
+            </Lead>
+          </div>
+          <SystemMap servers={f.mcpServers} tools={f.mcpTools} templates={f.templates} />
+          <div className="mt-24 lg:mt-[80px]">
+            <CoreStack templates={f.templates} gh={GH} />
           </div>
         </section>
 

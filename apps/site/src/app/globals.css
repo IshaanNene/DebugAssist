@@ -285,6 +285,15 @@ html[data-scrolled] .site-header {
     stroke-dashoffset: -28;
   }
 }
+/* long wires: a dash every 56 px, moved by exactly one period */
+.wire {
+  animation: wire 2.4s linear infinite;
+}
+@keyframes wire {
+  to {
+    stroke-dashoffset: -56;
+  }
+}
 .ping {
   transform-box: fill-box;
   transform-origin: center;
@@ -321,6 +330,90 @@ html[data-scrolled] .site-header {
     opacity: 0;
     transform: translateY(-26px);
   }
+}
+
+/* system map: blocks settle onto the plane, near to far, then packets start to travel */
+.part {
+  cursor: pointer;
+  outline: none;
+}
+.part .body,
+.part .shade,
+.part .tag {
+  transition:
+    transform 0.6s var(--ease-out),
+    opacity 0.5s var(--ease-out);
+}
+.js .isomap:not([data-in]) .part .body {
+  opacity: 0;
+  transform: translateY(-46px);
+}
+.js .isomap:not([data-in]) .part :is(.shade, .tag) {
+  opacity: 0;
+}
+.js .isomap .part :is(.body, .shade, .tag) {
+  transition-delay: calc(var(--i, 0) * 55ms);
+}
+.js .isomap .part[data-on] .body {
+  transform: translateY(-6px);
+  transition-duration: 0.25s;
+  transition-delay: 0s;
+}
+.packet {
+  opacity: 0;
+}
+.isomap[data-in] .packet {
+  animation: packet 10s linear infinite both;
+}
+@keyframes packet {
+  0% {
+    transform: translate(var(--ax), var(--ay));
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1);
+  }
+  2% {
+    opacity: 1;
+  }
+  12% {
+    transform: translate(var(--bx), var(--by));
+    opacity: 1;
+  }
+  13.5%,
+  100% {
+    transform: translate(var(--bx), var(--by));
+    opacity: 0;
+  }
+}
+/* the core's slots light up in turn while it works */
+.led {
+  opacity: 0;
+}
+.isomap[data-in] .led {
+  animation: led 10s linear infinite;
+  animation-delay: calc(4.7s + var(--i, 0) * 0.42s);
+}
+@keyframes led {
+  0%,
+  9%,
+  100% {
+    opacity: 0;
+  }
+  2%,
+  6% {
+    opacity: 1;
+  }
+}
+.tip {
+  animation: tip 0.22s var(--ease-out);
+}
+@keyframes tip {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+.cap-icon {
+  animation: tip 0.4s var(--ease-out);
 }
 
 /* terminal lines type in once the block is in view */
@@ -376,6 +469,10 @@ html[data-scrolled] .site-header {
   .js .wave .cell,
   .js .grow .bar,
   .js .mark-ink {
+    opacity: 1;
+    transform: none;
+  }
+  .js .isomap:not([data-in]) .part :is(.body, .shade, .tag) {
     opacity: 1;
     transform: none;
   }
