@@ -5,6 +5,7 @@ import { CoreStack } from "@/components/CoreStack";
 import { Features } from "@/components/Features";
 import { Loop } from "@/components/Loop";
 import { Results } from "@/components/Results";
+import { SiteFooter, SiteHeader } from "@/components/Chrome";
 import { SystemMap } from "@/components/SystemMap";
 import { Box, Button, Dot, GH, H2, Lead, Mark, doc } from "@/components/ui";
 import {
@@ -85,33 +86,7 @@ export default function Home() {
         )
       )}
 
-      <header className="site-header sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
-        <div className={`${COL} flex h-12 items-center justify-between`}>
-          <a href="#" className="flex items-center gap-2 font-display text-[15px] font-semibold tracking-[-0.02em]">
-            <span className="grid h-5 w-5 place-items-center border border-t1 bg-mark font-mono text-[10px]">D</span>
-            DebugAssist
-          </a>
-          <nav className="hidden gap-6 text-[13px] text-t3 md:flex">
-            {[
-              ["#how", "How it works"],
-              ["#architecture", "Architecture"],
-              ["#bring", "Bring your own"],
-              ["#features", "Features"],
-              ["#results", "Results"],
-              ["#tokens", "Tokens"],
-              ["#faq", "FAQ"],
-            ].map(([h, t]) => (
-              <a key={h} className="relative py-1 transition-colors hover:text-t1" href={h}>
-                {t}
-              </a>
-            ))}
-          </nav>
-          <Button href={GH} hint="G">
-            GitHub
-          </Button>
-        </div>
-        <div aria-hidden className="progress absolute inset-x-0 -bottom-px h-[2px] bg-t1" />
-      </header>
+      <SiteHeader />
 
       <main>
         {/* ── hero ── */}
@@ -218,7 +193,7 @@ export default function Home() {
             Investigate, fix, prove — <Mark>repeat.</Mark>
           </H2>
           <Lead className="mt-5">
-            Four phases, always in this order. The coloured tiles on each block show who does the work there: code, a
+            Four phases, always in this order. The colored tiles on each block show who does the work there: code, a
             decider or an LLM agent.
           </Lead>
           <div className="mt-10">
@@ -742,32 +717,7 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="mt-[140px] overflow-hidden border-t border-line">
-        <div className={`${COL} grid gap-8 py-12 text-[12.5px] sm:grid-cols-4`}>
-          <div className="sm:col-span-1">
-            <div className="flex items-center gap-2 font-display text-[14px] font-semibold">
-              <span className="grid h-4 w-4 place-items-center border border-t1 bg-mark font-mono text-[9px]">D</span>
-              DebugAssist
-            </div>
-            <p className="mt-2 text-t3">MIT licensed, independent open-source project.</p>
-          </div>
-          <FooterCol title="Project" links={[["GitHub", GH], ["README", doc("README.md")], ["Latest report", report]]} />
-          <FooterCol title="Docs" links={[["Lessons learned", doc("docs/LESSONS.md")], ["Roadmap", doc("docs/ROADMAP.md")], ["MCP servers", doc("docs/mcp.md")]]} />
-          <FooterCol title="Process" links={[["Architecture", doc("docs/ARCHITECTURE.md")], ["Decisions", `${GH}/tree/main/docs/adr`], ["Progress", doc("docs/PROGRESS.md")]]} />
-        </div>
-        <div className="border-t border-line">
-          <div className={`${COL} py-4 text-[11.5px] text-t4`}>
-            Not affiliated with Uber, Cloudflare, OpenAI, OpenRouter, Groq or any company named here; names indicate
-            integrations only.
-          </div>
-        </div>
-        {/* the wordmark rises out of the page edge as you reach the bottom */}
-        <div aria-hidden className="h-[13vw] max-h-[190px] select-none overflow-hidden" data-scrub="1,1">
-          <div className="rise">
-            <div className="wordmark mx-auto w-max pt-[1vw] font-display font-semibold tracking-[-0.05em]">DebugAssist</div>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter report={report} />
     </>
   );
 }
@@ -899,23 +849,6 @@ function Col({ title, items, i }: { title: string; items: [string, string | null
             ) : (
               t
             )}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-function FooterCol({ title, links }: { title: string; links: [string, string][] }) {
-  return (
-    <div>
-      <div className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-t4">{title}</div>
-      <ul className="mt-2 space-y-1.5">
-        {links.map(([t, h]) => (
-          <li key={t}>
-            <a className="text-t3 hover:text-t1" href={h}>
-              {t}
-            </a>
           </li>
         ))}
       </ul>

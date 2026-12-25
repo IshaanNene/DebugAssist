@@ -1021,3 +1021,7 @@ The four stacked plates on the home page are replaced by two connected drawings,
   tickets and chat, run traces); choosing one swaps it on the board and rewrites the settings to copy. Only options
   the code supports are selectable. The GitHub App option says it has not run on a live repository; Ollama, vLLM
   and LiteLLM are named as roadmap, not built.
+- **Pricing** (`app/pricing/page.tsx`, `/pricing/`): free software, model spend paid to the provider. The receipt
+  multiplies the average run cost from the headline evaluation runs by a chosen number of runs; run budgets are
+  read from `configs/agent_types` and `pipeline/budget.py` at build time. No hosted or paid plan exists, and the page
+  says so. The header and footer moved to `Chrome.tsx`, shared by both pages.

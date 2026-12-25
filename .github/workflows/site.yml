@@ -12,6 +12,8 @@ on:
       - groundtruth/bugs/** # catalog size and expected outcomes
       - docs/mcp.md # MCP server and tool counts
       - packages/decisions/templates/** # decision template count
+      - configs/agent_types/** # run budgets (pricing)
+      - packages/pipeline/src/debugassist/pipeline/budget.py # the global spending cap (pricing)
       - .github/workflows/site.yml
   workflow_dispatch:
 

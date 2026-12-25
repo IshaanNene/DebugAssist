@@ -58,6 +58,8 @@ export function Motion() {
     });
     mo.observe(document.body, { childList: true, subtree: true });
 
+    const release = holdAnchor();
+
     const scrubs = [...document.querySelectorAll<HTMLElement>("[data-scrub]")];
     let raf = 0;
     const frame = () => {
@@ -90,6 +92,7 @@ export function Motion() {
     document.addEventListener("pointermove", onPointer, { passive: true });
     return () => {
       document.removeEventListener("pointermove", onPointer);
+      release();
       io.disconnect();
       mo.disconnect();
       window.removeEventListener("scroll", onScroll);
@@ -98,6 +101,26 @@ export function Motion() {
     };
   }, []);
   return null;
+}
+
+/** A link to a section (`/#bring`) scrolls there before the pinned pipeline above it has taken its full height,
+ *  which then pushes the section away. Keep it in place while the page settles, or until the visitor scrolls. */
+function holdAnchor(): () => void {
+  const target = window.location.hash.length > 1 ? document.getElementById(window.location.hash.slice(1)) : null;
+  // a reload restores the old scroll position; only a fresh visit goes to the section
+  const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+  if (!target || nav?.type !== "navigate") return () => {};
+  const ro = new ResizeObserver(() => target.scrollIntoView({ behavior: "instant", block: "start" }));
+  const input = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+  const stop = () => {
+    ro.disconnect();
+    clearTimeout(timer);
+    input.forEach((t) => window.removeEventListener(t, stop));
+  };
+  const timer = setTimeout(stop, 2000);
+  input.forEach((t) => window.addEventListener(t, stop, { passive: true }));
+  ro.observe(document.body);
+  return stop;
 }
 
 /** Animate the first number in an element's text from 0, keeping its prefix, suffix and decimals. */
