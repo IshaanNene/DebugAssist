@@ -208,12 +208,6 @@ html[data-scrolled] .site-header {
   transform: none;
 }
 
-/* scroll-scrubbed statement: each word lights up in turn (--p from the Motion observer) */
-.word {
-  opacity: clamp(0.13, calc(var(--p, 1) * var(--n) * 1.18 - var(--i)), 1);
-  transition: opacity 0.12s linear;
-}
-
 /* drift with scroll: --p 0→1 maps to ±--d */
 .parallax {
   transform: translateY(calc((var(--p, 0.5) - 0.5) * var(--d, -80px)));
@@ -412,6 +406,16 @@ html[data-scrolled] .site-header {
     transform: translateY(6px);
   }
 }
+/* a module drops into its socket */
+.plug {
+  animation: plug 0.55s var(--ease-spring);
+}
+@keyframes plug {
+  from {
+    opacity: 0;
+    transform: translateY(-64px);
+  }
+}
 .cap-icon {
   animation: tip 0.4s var(--ease-out);
 }
@@ -481,9 +485,6 @@ html[data-scrolled] .site-header {
   }
   .draw {
     stroke-dasharray: none;
-  }
-  .word {
-    opacity: 1;
   }
 }
 

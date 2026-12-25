@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DISPLAY, FlatIcon, INK, MONO, Slab, flatX, flatY, iso, pts, roundRect, type IconName, type Pt, type Tone } from "./iso";
+import { DISPLAY, FlatIcon, INK, Lane, MONO, PACKET, Packet, Slab, flatX, flatY, iso, pts, roundRect, type IconName, type Pt, type Tone } from "./iso";
 
 // The whole system on one ground plane, placed in the order data moves: the app at the lower left, then signals,
 // evidence, the DebugAssist core, the policy gate, and outcomes at the upper right. Rows of four and rows of three
@@ -95,6 +95,7 @@ const SIZE = 80;
 const PITCH = 140;
 const H = 22;
 const LIFT = 24;
+const GREY = "#8a887f";
 const X0 = 70;
 const LX = 640;
 const LY = 1098;
@@ -132,46 +133,6 @@ function place(all: Stage[]): Placed[] {
 const VIEW = { x: -16, y: -562, w: 1540, h: 898 };
 const pctX = (x: number) => `${(((x - VIEW.x) / VIEW.w) * 100).toFixed(2)}%`;
 const pctY = (y: number) => `${(((y - VIEW.y) / VIEW.h) * 100).toFixed(2)}%`;
-
-const GREY = "#8a887f";
-const PACKET = { signal: "#5a5953", evidence: "#fbff7a", action: "#7fbf8c" };
-
-/** An arrow lying on the ground, along a lane. */
-function Lane({ x, from, to }: { x: number; from: number; to: number }) {
-  return (
-    <g fill="none" stroke={GREY} strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
-      <polyline points={pts([iso(x, from), iso(x, to)])} />
-      <polyline points={pts([iso(x - 6, to - 8), iso(x, to), iso(x + 6, to - 8)])} />
-    </g>
-  );
-}
-
-/** A small tile that travels along a lane and slips into the slot at its end. */
-function Packet({ x, from, to, kind, delay }: { x: number; from: number; to: number; kind: keyof typeof PACKET; delay: number }) {
-  const s = 24;
-  const z = LIFT + 7;
-  const a = iso(x - s / 2, from);
-  const b = iso(x - s / 2, to - s + 6);
-  return (
-    <g
-      className="packet"
-      aria-hidden
-      style={{
-        ["--ax" as string]: `${a[0].toFixed(1)}px`,
-        ["--ay" as string]: `${a[1].toFixed(1)}px`,
-        ["--bx" as string]: `${b[0].toFixed(1)}px`,
-        ["--by" as string]: `${b[1].toFixed(1)}px`,
-        animationDelay: `${delay}s`,
-      }}
-    >
-      <polygon points={roundRect(0, 0, s, s, 6)} fill={INK} opacity={0.08} />
-      <polygon points={roundRect(0, 0, s, s, 6, z)} fill={INK} />
-      <polygon points={roundRect(0, 0, s, s, 6, z + 5)} fill={PACKET[kind]} stroke={INK} strokeWidth={1} />
-      <polyline points={pts([iso(7, 8, z + 5), iso(17, 8, z + 5)])} stroke={kind === "signal" ? "#fff" : INK} strokeWidth={1.3} />
-      <polyline points={pts([iso(7, 14, z + 5), iso(13, 14, z + 5)])} stroke={kind === "signal" ? "#fff" : INK} strokeWidth={1.3} />
-    </g>
-  );
-}
 
 function Pill({ x, y, w, children }: { x: number; y: number; w: number; children: string }) {
   return (

@@ -62,10 +62,14 @@ function slot(face: "left" | "right", x: number, y: number, w: number, d: number
   return pts(ring.map(([u, v]) => (face === "left" ? iso(x + u, y, v) : iso(x + w, y + u, v))));
 }
 
-export type Tone = "ink" | "mark" | "paper";
+export type Tone = "ink" | "mark" | "paper" | "code" | "llm" | "clef";
 const TONE: Record<Tone, { left: string; right: string; rim: string; top: string; pad: string; line: string; ring: string; hole: string }> = {
   ink: { left: "#3a3934", right: "#22211e", rim: "#e2e2dc", top: "#ffffff", pad: "#efefea", line: "#22211e", ring: "#f6f6f3", hole: "#f6f6f3" },
   mark: { left: "#eff254", right: "#d3d73a", rim: "#fbff7a", top: "#ffffff", pad: "#fdfed6", line: "#55561a", ring: "#55561a", hole: "#fffff0" },
+  // who does the work: code, the LLM, the decider
+  code: { left: "#cfcfc9", right: "#b3b3ab", rim: "#e5e5e1", top: "#ffffff", pad: "#efefea", line: "#55544e", ring: "#55544e", hole: "#ffffff" },
+  llm: { left: "#8b7cf0", right: "#6c5cd6", rim: "#b3a9f7", top: "#ffffff", pad: "#efecfe", line: "#3d3190", ring: "#ffffff", hole: "#ffffff" },
+  clef: { left: "#e0901b", right: "#b87311", rim: "#f0b45c", top: "#ffffff", pad: "#fdf1dd", line: "#6e4405", ring: "#ffffff", hole: "#ffffff" },
   paper: { left: "#f1f1ec", right: "#e2e2db", rim: "#ffffff", top: "#ffffff", pad: "#ffffff", line: "#6f6d66", ring: "#8a887f", hole: "#ffffff" },
 };
 
@@ -131,7 +135,8 @@ export function Slab({ x, y, w, d, h, z = 0, r = 13, tone = "ink", slots = [0], 
 }
 
 export type IconName =
-  | "phone" | "share" | "car" | "card" | "pulse" | "bug" | "wave" | "list" | "split" | "prompt" | "box" | "pr" | "ticket" | "flag" | "shield" | "check" | "search";
+  | "phone" | "share" | "car" | "card" | "pulse" | "bug" | "wave" | "list" | "split" | "prompt" | "box" | "pr" | "ticket" | "flag" | "shield" | "check" | "search"
+  | "inbox" | "sort" | "copy" | "target" | "flask" | "wrench" | "eye" | "brain" | "repo" | "off" | "plus";
 
 // 24 × 24 line icons
 const ICONS: Record<IconName, ReactNode> = {
@@ -151,6 +156,17 @@ const ICONS: Record<IconName, ReactNode> = {
   flag: <path d="M5 21.500V3.500M5 4.500c5-3 8 3 14 0v9.500c-6 3-9-3-14 0" />,
   shield: <path d="M12 2.500l8 3v6c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10v-6zM8.5 12l2.5 2.5 4.5-5" />,
   check: <><circle cx="12" cy="12" r="9.5" /><path d="M7.5 12.300l3 3 6-6.5" /></>,
+  inbox: <><path d="M3 13l3-8.500h12L21 13v6H3zM3 13h5l1.5 3h5L16 13h5" /></>,
+  sort: <path d="M4 6h16M4 12h11M4 18h6" />,
+  copy: <><rect x="8.5" y="8.5" width="12" height="12" rx="2.5" /><path d="M15.5 5.500v-2h-12v12h2" /></>,
+  target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4" /><path d="M12 1.500v4M12 18.500v4M1.5 12h4M18.5 12h4" /></>,
+  flask: <path d="M9 3h6M10 3v6.500L4.5 19a1.7 1.7 0 0 0 1.5 2.500h12a1.7 1.7 0 0 0 1.5-2.500L14 9.500V3M7.5 15h9" />,
+  wrench: <path d="M20.5 7.500a5.5 5.5 0 0 1-7.3 5.200L6 20a2.1 2.1 0 0 1-3-3l7.3-7.200a5.5 5.5 0 0 1 6.7-7.100L13.8 6l.7 3.5 3.5.7z" />,
+  eye: <><path d="M2 12c2.5-4.7 6-7 10-7s7.5 2.3 10 7c-2.5 4.7-6 7-10 7s-7.5-2.3-10-7z" /><circle cx="12" cy="12" r="3" /></>,
+  brain: <><rect x="6" y="6" width="12" height="12" rx="2.5" /><path d="M10 2.500V6M14 2.500V6M10 18v3.500M14 18v3.500M2.5 10H6M2.5 14H6M18 10h3.500M18 14h3.5" /></>,
+  repo: <><path d="M5 19V5a2.5 2.5 0 0 1 2.5-2.500H19v19H7.500A2.5 2.5 0 0 1 5 19zM5 19a2.5 2.5 0 0 1 2.5-2.500H19M9.5 7h5" /></>,
+  off: <><circle cx="12" cy="12" r="9" /><path d="M5.7 5.700l12.6 12.6" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
   search: <><circle cx="10.5" cy="10.5" r="7" /><path d="M15.7 15.700l5.3 5.3" /></>,
 };
 
@@ -177,5 +193,44 @@ export function Icon({ name, className }: { name: IconName; className?: string }
     <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ICONS[name]}
     </svg>
+  );
+}
+
+export const PACKET = { signal: "#5a5953", evidence: "#fbff7a", action: "#7fbf8c" };
+
+/** An arrow lying on the ground, along a lane. */
+export function Lane({ x, from, to }: { x: number; from: number; to: number }) {
+  return (
+    <g fill="none" stroke="#8a887f" strokeWidth={1.3} strokeLinecap="round" strokeLinejoin="round">
+      <polyline points={pts([iso(x, from), iso(x, to)])} />
+      <polyline points={pts([iso(x - 6, to - 8), iso(x, to), iso(x + 6, to - 8)])} />
+    </g>
+  );
+}
+
+/** A small tile that travels along a lane and slips into the slot at its end. */
+export function Packet({ x, from, to, kind, delay, z = 31, period }: { x: number; from: number; to: number; kind: keyof typeof PACKET; delay: number; z?: number; period?: number }) {
+  const s = 24;
+  const a = iso(x - s / 2, from);
+  const b = iso(x - s / 2, to - s + 6);
+  return (
+    <g
+      className="packet"
+      aria-hidden
+      style={{
+        ["--ax" as string]: `${a[0].toFixed(1)}px`,
+        ["--ay" as string]: `${a[1].toFixed(1)}px`,
+        ["--bx" as string]: `${b[0].toFixed(1)}px`,
+        ["--by" as string]: `${b[1].toFixed(1)}px`,
+        animationDelay: `${delay}s`,
+        ...(period && { animationDuration: `${period}s` }),
+      }}
+    >
+      <polygon points={roundRect(0, 0, s, s, 6)} fill={INK} opacity={0.08} />
+      <polygon points={roundRect(0, 0, s, s, 6, z)} fill={INK} />
+      <polygon points={roundRect(0, 0, s, s, 6, z + 5)} fill={PACKET[kind]} stroke={INK} strokeWidth={1} />
+      <polyline points={pts([iso(7, 8, z + 5), iso(17, 8, z + 5)])} stroke={kind === "signal" ? "#fff" : INK} strokeWidth={1.3} />
+      <polyline points={pts([iso(7, 14, z + 5), iso(13, 14, z + 5)])} stroke={kind === "signal" ? "#fff" : INK} strokeWidth={1.3} />
+    </g>
   );
 }
