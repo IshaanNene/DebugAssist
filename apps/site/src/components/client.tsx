@@ -174,7 +174,7 @@ const DOT: Record<Kind, string> = { code: "#cfcfc9", llm: "#8b7cf0", clef: "#e09
 export function LiveRun({ run, model }: { run: FeaturedRun; model: string }) {
   const lines: Line[] = [
     { step: "ingest", kind: "code", text: <>{run.issue} · {run.agentType}</> },
-    { step: "triage", kind: "clef", text: <>priority by Clef · owner from CODEOWNERS</> },
+    { step: "triage", kind: "clef", text: <>priority from the decider · owner from CODEOWNERS</> },
     { step: "context", kind: "code", text: <>evidence bundle from the MCP servers</> },
     {
       step: "root cause",

@@ -230,10 +230,12 @@ def test_mcnemar_and_paired_comparisons() -> None:
             "seed": 1,
             "rca": "exact" if exact else "wrong",
             "validated": exact,
+            "hidden_tests": True if exact else None,  # no fix made: a miss, not a missing pair
         }
 
     close = [run("a", f"B{i}", i < 6) for i in range(10)] + [run("b", f"B{i}", i < 5) for i in range(10)]
-    [row, _] = report.paired_comparisons(close)
+    [row, _, fixes] = report.paired_comparisons(close)
+    assert (fixes["metric"], fixes["pairs"], fixes["only_a"]) == ("correct_fix", 10, 1)
     assert (row["only_a"], row["only_b"], row["verdict"]) == (1, 0, "no evidence of a difference")
     far = [run("a", f"B{i}", True) for i in range(12)] + [run("b", f"B{i}", False) for i in range(12)]
     assert report.paired_comparisons(far)[0]["verdict"] == "a better"

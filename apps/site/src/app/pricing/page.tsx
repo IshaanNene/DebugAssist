@@ -30,12 +30,12 @@ export default function Pricing() {
 
   const ways: { name: string; price: string; unit: string; text: string; points: string[]; cta: [string, string] }[] = [
     {
-      name: "Demo",
+      name: "Tests and results",
       price: "$0",
       unit: "no keys, no accounts",
-      text: "The whole pipeline on the bundled app, with a scripted model and mocked integrations.",
-      points: ["Shows every step", "Doesn't investigate new bugs"],
-      cta: ["Run the demo", `${BASE}/#start`],
+      text: "Clone it, run every test and rebuild our results from the saved runs.",
+      points: ["No Docker needed", "Doesn't investigate new bugs"],
+      cta: ["See the commands", `${BASE}/#start`],
     },
     {
       name: "Free model plan",
@@ -67,7 +67,7 @@ export default function Pricing() {
     ],
     [
       "Do I pay for runs that don't end in a fix?",
-      `Yes, the provider charges for the tokens either way. Across our code bugs, total spend came to ${usd(c.perFix)} for each fix that passed validation, failed runs included.`,
+      `Yes, the provider charges for the tokens either way. Across our code bugs, total spend came to ${usd(c.perFix)} for each correct fix, failed runs included.`,
     ],
   ];
 
@@ -127,7 +127,7 @@ export default function Pricing() {
           <div>
             <H2>What our runs cost</H2>
             <Lead className="mt-5">
-              The latest runs of each of our {c.bugs} evaluated catalog bugs, {c.runs} in all, with {model} between {day(c.from)} and {day(c.to)}. Agents and
+              Our {c.runs} runs over {c.bugs} catalog bugs, with {model} between {day(c.from)} and {day(c.to)}. Agents and
               decisions are both included.{" "}
               <a className={LINK} href={report}>
                 Read the report

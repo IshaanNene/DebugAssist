@@ -44,18 +44,18 @@ export function Results({ data }: { data: R }) {
   const h = data.headline;
   // Context-engineering arms measure tokens, not fixes; they are compared in the Tokens section.
   const arms = data.arms;
-  const upd = new Set(h.updated.flatMap((u) => u.bugs));
   return (
     <div>
       {/* headline numbers */}
       <div className="cbox">
-        <div className="grid grid-cols-2 gap-px bg-line sm:grid-cols-3 lg:grid-cols-6">
+        <div className="grid grid-cols-2 gap-px bg-line md:grid-cols-3">
           {data.stats.map((s, i) => (
             <div key={s.label} className="fx bg-surface p-5" style={{ ["--i" as string]: i }}>
               <div className="font-display text-[38px] font-medium leading-none tracking-[-0.03em] text-t1 tabular-nums">
                 <span data-count>{s.value}</span>
               </div>
-              <div className="mt-2 text-[12.5px] leading-snug text-t3">{s.label}</div>
+              <div className="mt-2 text-[14px] leading-snug text-t2">{s.label}</div>
+              <div className="mt-1 text-[12.5px] tabular-nums text-t3">{s.note}</div>
             </div>
           ))}
         </div>
@@ -65,10 +65,9 @@ export function Results({ data }: { data: R }) {
       <div className="wave cbox no-top -mt-px overflow-x-auto p-5">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
           <span className="font-mono text-[11px] uppercase tracking-[0.04em] text-t3">
-            {h.current ? `Full catalog · ${h.label}` : "Baseline"} · {h.bugs.length} bugs · {data.model} ·{" "}
+            {h.current ? `One sweep · ${h.label}` : "Baseline"} · {h.bugs.length} bugs · {data.model} ·{" "}
             {h.seeds > 1 ? `${h.seeds} seeds each` : "one seed"} · {evalDate(h.eval)}
             {h.commit ? ` · ${h.commit}` : ""}
-            {h.updated.map((u) => ` + ${u.commit} (${u.bugs.length} bugs re-run after the fixes)`).join("")}
           </span>
           <span className="font-mono text-[11px] text-t3">hover a cell for its value</span>
         </div>
@@ -90,7 +89,6 @@ export function Results({ data }: { data: R }) {
                   title={b.ours ? "needs a code fix" : "not our bug: the right answer is routing"}
                 >
                   {b.bug.slice(-3)}
-                  {upd.has(b.bug) && <span className="block leading-none text-t4" title="re-run after the fixes">•</span>}
                 </th>
               ))}
             </tr>
@@ -114,7 +112,6 @@ export function Results({ data }: { data: R }) {
           <Legend cls={TONE.miss} label="no" />
           <Legend cls={TONE.na} label="not applicable" />
           <span className="text-[#1f8fa8]">blue ids: not our bug — the right answer is routing</span>
-          {h.updated.length > 0 && <span>• re-run after the fixes ({h.updated.map((u) => u.commit).join(", ")})</span>}
         </div>
       </div>
 
@@ -135,12 +132,11 @@ export function Results({ data }: { data: R }) {
                 {!arm.seeded && <> of {arm.bugs.length}</>}
               </div>
               <div>
-                hidden tests passing{" "}
+                correct fixes{" "}
                 <b className="font-medium text-t1">
-                  {arm.passed[0]}
-                  {arm.seeded ? "%" : ""} → {arm.passed[1]}
-                  {arm.seeded ? "%" : ""}
-                </b>
+                  {arm.passed[0].k} of {arm.passed[0].n} → {arm.passed[1].k} of {arm.passed[1].n}
+                </b>{" "}
+                attempts
               </div>
             </dl>
             <div className="mt-3 font-mono text-[10px] text-t4">per bug: left = {arm.beforeLabel} · right = this re-run</div>

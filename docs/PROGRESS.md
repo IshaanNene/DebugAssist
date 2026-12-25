@@ -13,6 +13,7 @@
 | Site redesign: tokens, type, receipts, run console, new home page, Lab notebook ([below](#site-redesign-foundations-and-the-home-page-2026-10-25)) | ✅ done (P0–P2) | 2026-10-25 |
 | Next level, Phase 0: hermetic tests, truthful ship reasons, scoring fixes, doctor, cloud sweeps ([below](#next-level-phase-0-make-the-basics-true-2026-11-07--done-offline)) | ✅ done (cloud sweep not run) | 2026-11-07 |
 | Site rebuild: paper and drafting style, square everywhere, system diagrams, chapter pages ([below](#site-rebuild-drafting-style-and-diagrams-2026-11-07)) | ✅ done | 2026-11-07 |
+| Honest metrics: correct fixes over every attempt, wrong approvals, real bugs first ([below](#honest-metrics-2026-12-25)) | ✅ done, no new runs | 2026-12-25 |
 | P18 Evaluation at scale, prove or rework Clef | open — see [ROADMAP.md](ROADMAP.md) | |
 
 The current design is in [PLAN.md](PLAN.md); P0–P11 below run oldest first; everything after runs newest first, down to P12.
@@ -412,6 +413,24 @@ in review as text dumped into dark boxes with no diagrams.
   `workers_ai`, rerun replay and ablation.
 
 **Not done**: `/runs`, ⌘K and OG images (P3–P4).
+
+## Honest metrics (2026-12-25)
+
+No model calls: the saved runs, counted differently (`evals/reports/2026-12-25`; `results.csv` is unchanged).
+
+- **Correct fix** (`score.correct_fix`) is the main result: every attempt at a bug that needs a fix, and a run that
+  escalated or made no fix is a miss. `hidden_tests_pass` skipped those runs, so the catalog sweep read 74% where 37 of
+  56 attempts (66%) were right. **Wrong approval** (`score.wrong_approval`): of the fixes the pipeline validated, those
+  that fail the hidden tests or patch a bug that wasn't ours: 15/52 on the catalog, 3/14 on the real bugs.
+- **One sweep of one version is the headline** (`full-d7cf020`). The site and README card used to replace eight bugs'
+  cells with a re-run made after fixing their failures; that re-run now has its own panel (correct fixes 2/8 → 4/9).
+- **Phase 1 arms amended before any run.** `p1-pipeline` and `p1-routed` compared arms on `hidden_tests_pass`, which
+  drops every pair where either arm gave up and so favoured the pipeline over the plain agent. They use `correct_fix`
+  now; `registered` is the time of the change.
+- **Site and README** lead with the five real bugs next to the no-model control, give 95% ranges, say the live demo
+  needs the private services repository, and say "a decider" where they said Clef decides.
+- The latest report again carries the context, call-variation and bisect replays (missing since 2026-11-07), copied
+  from `evals/reports/2026-10-16`.
 
 ## Next level, Phase 0: make the basics true (2026-11-07) — done, offline
 
@@ -1025,3 +1044,16 @@ The four stacked plates on the home page are replaced by two connected drawings,
   multiplies the average run cost from the headline evaluation runs by a chosen number of runs; run budgets are
   read from `configs/agent_types` and `pipeline/budget.py` at build time. No hosted or paid plan exists, and the page
   says so. The header and footer moved to `Chrome.tsx`, shared by both pages.
+
+## Gemini as a bring-your-own LLM (2026-12-25)
+
+- **Provider** `gemini` (ADR 0007 addendum, PLAN A14): settings, capability and price table, request fields for the
+  chat factory and the LLM decider, key redaction, `doctor`, and `GeminiChat` for thought signatures and thinking tokens.
+- **Blank keys**: a `KEY=` line in `.env` counted as a credential, so a fresh copy of `.env.example` resolved the LLM,
+  Clef, Jira, chat and the GitHub App to live with empty keys. Blank now means not set.
+- The run report no longer says "via OpenRouter" whatever the provider.
+- **LLM decider**: each call is cut off after 180 s and retried, as for the agents. A busy Gemini host held one open for
+  minutes; the client's own limit is 10 minutes.
+- **Live** (`gemini-4-hydrogen`, free tier): tool loop, structured output and one decision passed. Tests marked `live`
+  are in `packages/llm/tests/test_gemini.py`. The site lists Gemini and says that no full run has used it.
+- **Open**: a pipeline run on Gemini. The free tier's 5 requests a minute may be too few for one.

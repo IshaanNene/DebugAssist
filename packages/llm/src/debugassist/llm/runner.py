@@ -1,6 +1,6 @@
 """LLMRunner implementations.
 
-* AgentRunner   – live: LangChain `create_agent` + the configured OpenRouter model + MCP tools + local tools.
+* AgentRunner   – live: LangChain `create_agent` + the configured model + MCP tools + local tools.
                   The agent finishes by calling `submit_result` (the node's output schema); turn and
                   tool-call limits are enforced by middleware, cost by a budget check.
 * CassetteRunner – replays a recorded live run (output + worktree diff). No network.
@@ -67,11 +67,11 @@ MCP_MODULES = {
 }
 
 
-DAILY_QUOTA_MARKERS = ("per-day", "per_day", "per day", "(tpd)", "(rpd)")
+DAILY_QUOTA_MARKERS = ("per-day", "per_day", "per day", "perday", "(tpd)", "(rpd)")
 
 
 def is_daily_quota(text: str | None) -> bool:
-    """OpenRouter free-model and GroqCloud TPD/RPD limits: nothing works again until the reset."""
+    """OpenRouter free-model, GroqCloud TPD/RPD and Gemini `…PerDay…` limits: nothing works again until the reset."""
     return bool(text) and any(k in str(text).lower() for k in DAILY_QUOTA_MARKERS)
 
 

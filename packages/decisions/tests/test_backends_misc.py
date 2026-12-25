@@ -105,3 +105,27 @@ def test_cli_decide_in_mock_mode(monkeypatch: pytest.MonkeyPatch) -> None:
     assert human.exit_code == 0 and "policy:" in human.output
     assert runner.invoke(app, ["templates"]).exit_code == 0
     get_settings.cache_clear()
+
+
+async def test_a_call_that_hangs_is_cut_off_and_retried(
+    monkeypatch: pytest.MonkeyPatch, basic_questions: dict[str, Any]
+) -> None:
+    import asyncio
+
+    from debugassist.decisions.backends import llm
+
+    monkeypatch.setattr(llm, "CALL_TIMEOUT_S", 0.01)
+    monkeypatch.setattr(llm, "RATE_LIMIT_BACKOFF_S", (0.0,))
+    d, calls = decider(), 0
+
+    async def hang(**_: Any) -> None:
+        nonlocal calls
+        calls += 1
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(d._provider._client.chat.completions, "create", hang)  # pyright: ignore[reportPrivateUsage]
+    with pytest.raises(ClefTransientError, match="timed out"):
+        await d.run(
+            ClefRequest.model_validate({"model": "clef", "state": "crash", "questions": basic_questions})
+        )
+    assert calls == 2

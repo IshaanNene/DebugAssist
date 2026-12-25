@@ -19,6 +19,7 @@ BEARER = re.compile(
 KEY_PREFIXED = re.compile(
     r"\b(sk|pk|rk|gh[pousr]|github_pat|gsk|xox[abposr])[-_][A-Za-z0-9_-]{10,}\b"  # OpenAI/OpenRouter, GitHub, Groq, Slack
     r"|\bATATT[A-Za-z0-9_=-]{20,}"  # Atlassian (Jira) API tokens
+    r"|\bAIza[A-Za-z0-9_-]{30,}|\bAQ\.[A-Za-z0-9_-]{20,}"  # Google (Gemini): classic and auth keys
 )
 # NAME_API_KEY=…, GITHUB_TOKEN: …: a value assigned to a credential-looking name, whatever its format
 # (Cloudflare tokens have no prefix).

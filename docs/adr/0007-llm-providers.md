@@ -1,4 +1,4 @@
-# 0007. LLM providers are configuration: GroqCloud and OpenRouter
+# 0007. LLM providers are configuration: GroqCloud, OpenRouter and Gemini
 
 - Status: accepted · Date: 2026-10-04 · Refines 0004
 
@@ -26,3 +26,16 @@ differ in request fields (OpenRouter `provider` routing and `reasoning: {effort}
 Switching provider or model is an environment change. On Groq's free plan a run is slower (roughly one
 full-size call per minute) and the agents see less history per call. Adding another
 OpenAI-compatible provider means a settings entry, a capability source and its request fields.
+
+## Addendum: Gemini (2026-12-25)
+Google's OpenAI-compatible endpoint is a third provider (`GEMINI_API_KEY`, `LLM_PROVIDER=gemini`, default model
+`gemini-4-hydrogen`). It is chosen without `LLM_PROVIDER` only when no other key is set. Beyond the three pieces above
+it needed a small `ChatOpenAI` subclass (`debugassist.llm.gemini`): Gemini rejects a tool loop whose calls come back
+without their thought signatures, which LangChain drops, and it can count thinking tokens only in `total_tokens`.
+Capabilities and prices are a table from Google's docs; an unlisted model is priced as the dearest listed one.
+
+Checked live on 2026-12-25 with `gemini-4-hydrogen` on the free tier: a two-turn tool loop, structured output and one
+LLM decision. Sending the second turn without the signature returned 400, and one reply counted 21 completion tokens
+but billed 70. **No pipeline run has used Gemini yet.** The free tier allows 5 requests a minute for this model, and
+503 "high demand" replies were common, so a full run there may stall. A project whose prepaid credits are used up
+answers 402 for every model; it does not fall back to the free tier.

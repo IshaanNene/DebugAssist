@@ -11,16 +11,20 @@ import yaml
 from pydantic import BaseModel
 
 from debugassist.core.policy import ROOT
-from debugassist.evals.score import fix_success
+from debugassist.evals.score import correct_fix, fix_success
 from debugassist.evals.stats import mcnemar, rate_with_interval
 
 ARMS = ROOT / "evals" / "arms"
-Metric = Literal["rca_exact", "rca_exact_or_directional", "category_ok", "validated", "hidden_tests_pass"]
+Metric = Literal[
+    "rca_exact", "rca_exact_or_directional", "category_ok", "validated", "correct_fix", "hidden_tests_pass"
+]
 PRED: dict[str, Callable[[dict[str, Any]], bool | None]] = {
     "rca_exact": lambda r: r.get("rca") == "exact",
     "rca_exact_or_directional": lambda r: r.get("rca") in ("exact", "directional"),
     "category_ok": lambda r: bool(r.get("category_ok")),
     "validated": fix_success,  # only where the catalog expects a fix (scorer change of 2026-11-07)
+    "correct_fix": correct_fix,  # every attempt on a bug that needs a fix; giving up is a miss
+    # Only runs that made a fix: don't compare arms on it, a pair where either arm gave up is dropped.
     "hidden_tests_pass": lambda r: None if r.get("hidden_tests") is None else bool(r["hidden_tests"]),
 }
 

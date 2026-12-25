@@ -1,4 +1,4 @@
-"""Chat model factory for the configured OpenAI-compatible provider (GroqCloud or OpenRouter).
+"""Chat model factory for the configured OpenAI-compatible provider (GroqCloud, OpenRouter or Gemini).
 
 Endpoint, routing, structured-output method, reasoning effort and pricing follow the provider and the
 model's capabilities (core.llm_models), so switching LLM_PROVIDER / LLM_MODEL needs no code change."""
@@ -12,10 +12,11 @@ from langchain_openai import ChatOpenAI
 from debugassist.core import ablation
 from debugassist.core.llm_models import model_info
 from debugassist.core.settings import Settings, get_settings
+from debugassist.llm.gemini import GeminiChat
 
 
 def routing(s: Settings, model: str) -> dict[str, object]:
-    """OpenRouter's provider-routing preferences (unused on GroqCloud)."""
+    """OpenRouter's provider-routing preferences (unused elsewhere)."""
     out: dict[str, object] = {"require_parameters": True, "allow_fallbacks": True}
     if order := s.provider_order(model):
         out["order"] = order
@@ -40,12 +41,16 @@ def chat_model(
         # with_structured_output(function_calling) sends parallel_tool_calls=false; with require_parameters
         # no host of some models accepts it (404 "no endpoints"), so the extraction fallback never ran.
         kwargs["disabled_params"] = {"parallel_tool_calls": None}
+    if s.provider() == "gemini":
+        kwargs["disabled_params"] = {"parallel_tool_calls": None}  # not among the parameters Google documents
+        kwargs["disable_streaming"] = True  # GeminiChat reads signatures and usage from whole responses
     # Repeat runs per eval configuration. Not on OpenRouter: with require_parameters a `seed` restricts the
     # model to the hosts that accept one (for some models a single, often overloaded, host); hosted sampling
-    # is not reproducible anyway, so eval seeds there are independent repeat samples.
-    if (seed := ablation.llm_seed()) is not None and s.provider() != "openrouter":
+    # is not reproducible anyway, so eval seeds there are independent repeat samples. Gemini documents no seed here.
+    if (seed := ablation.llm_seed()) is not None and s.provider() == "groq":
         kwargs["seed"] = seed
-    return ChatOpenAI(
+    client = GeminiChat if s.provider() == "gemini" else ChatOpenAI
+    return client(
         model=name,
         base_url=s.llm_base_url(),
         api_key=key,

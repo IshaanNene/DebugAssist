@@ -4,7 +4,7 @@
 
 <br><br>
 
-<a href="https://github.com/IshaanNene/DebugAssist/actions/workflows/ci.yml"><img src="https://github.com/IshaanNene/DebugAssist/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <img src="https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13"> <img src="https://img.shields.io/badge/types-pyright%20strict-7C5CFF" alt="Pyright strict"> <img src="https://img.shields.io/badge/decisions-Cloudflare%20Clef-F38020?logo=cloudflare&logoColor=white" alt="Cloudflare Clef"> <img src="https://img.shields.io/badge/LLM-OpenRouter%20%7C%20GroqCloud-F55036" alt="OpenRouter | GroqCloud"> <img src="https://img.shields.io/badge/agents-LangGraph%20%2B%20MCP-1C3C3C?logo=langchain&logoColor=white" alt="LangGraph + MCP"> <img src="https://img.shields.io/badge/eval-25--bug%20catalog-34D399" alt="25-bug catalog"> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E" alt="MIT"></a>
+<a href="https://github.com/IshaanNene/DebugAssist/actions/workflows/ci.yml"><img src="https://github.com/IshaanNene/DebugAssist/actions/workflows/ci.yml/badge.svg" alt="CI"></a> <img src="https://img.shields.io/badge/python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13"> <img src="https://img.shields.io/badge/types-pyright%20strict-7C5CFF" alt="Pyright strict"> <img src="https://img.shields.io/badge/decisions-Clef%20or%20your%20LLM-F38020" alt="Decisions: Clef or your LLM"> <img src="https://img.shields.io/badge/LLM-OpenRouter%20%7C%20GroqCloud-F55036" alt="OpenRouter | GroqCloud"> <img src="https://img.shields.io/badge/agents-LangGraph%20%2B%20MCP-1C3C3C?logo=langchain&logoColor=white" alt="LangGraph + MCP"> <img src="https://img.shields.io/badge/eval-25--bug%20catalog-34D399" alt="25-bug catalog"> <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-22C55E" alt="MIT"></a>
 
 <h3>An autonomous on-call engineer for a ride-hailing app.<br>Crash or bug report in → triage, root cause, mitigation, a failing test, the fix, proof, and a pull request out.</h3>
 
@@ -17,8 +17,8 @@
 <table>
 <tr>
 <td width="33%" valign="top">
-<h3>🟧 Clef decides</h3>
-Every judgement call — priority, root-cause category, roll back a flag or not, which test tier, retry, ship as PR or draft — is one of <b>18 Cloudflare Clef decision templates</b> returning probabilities, mapped to <i>act / escalate / safe default</i> by policy and written to a ledger. Does Clef beat an LLM making the same calls? <a href="#does-clef-help-not-measured-yet">Not measured yet</a>: every recorded evaluation decision was answered by the LLM fallback.
+<h3>🟧 A decider answers</h3>
+Every judgement call — priority, root-cause category, roll back a flag or not, which test tier, retry, ship as PR or draft — is one of <b>18 typed decision templates</b> returning probabilities, mapped to <i>act / escalate / safe default</i> by policy and written to a ledger. They are built for Cloudflare Clef, and an LLM or rules can answer them too. In every evaluation so far the LLM did: <a href="#does-clef-help-not-measured-yet">Clef is unmeasured</a>.
 </td>
 <td width="33%" valign="top">
 <h3>🟪 LLMs reason</h3>
@@ -40,7 +40,7 @@ git clone --recurse-submodules https://github.com/IshaanNene/DebugAssist && cd D
 make bootstrap                                      # uv workspace (Python 3.13) + git hooks
 make doctor                                         # what this machine has: Docker, submodules, keys (names only)
 make check                                          # ruff + pyright strict + every test (what CI runs)
-uv run debugassist eval report --notes evals/notes/2026-10-11.md   # rebuild the report from evals/runs/
+uv run debugassist eval report --notes evals/notes/2026-12-25.md   # rebuild the report from evals/runs/
 ```
 
 <sub>The clone checks out the public client repo and skips the private services repo (<code>miniride-services</code>) instead of failing. The per-run evidence lives in <code>evals/runs/</code> and the labelled decisions in <code>evals/ledger/decisions.jsonl</code>, so the report needs neither the stack nor the local ledger database.</sub>
@@ -80,23 +80,53 @@ uv run debugassist app poll                         # GitHub App: labeled issues
 
 ## 📊 Results
 
+The number that matters is how many attempts end in a **correct fix**: one that passes hidden tests the agent never sees. A run that escalates or gives up counts as a miss.
+
+| | Attempts | Correct fix | Wrong approvals | Root cause exact |
+|---|---:|---:|---:|---:|
+| **[Five real open-source bugs](#real-open-source-bugs)**, three runs each | 15 | **11 (73%, range 48–89%)** | 3 of 14 | 15 of 15 |
+| **[Our own catalog](#our-own-bug-catalog)**, 25 bugs, three runs each | 56 | **37 (66%, range 53–77%)** | 15 of 52 | 45 of 74 (61%) |
+
+*Wrong approvals* are fixes the pipeline validated itself that were wrong: the hidden tests fail, or the bug was never ours to fix. Ranges are 95% intervals. No comparison with a plain agent has been run yet, so these numbers don't show what the pipeline adds. All of it comes from [`evals/reports/2026-12-25`](evals/reports/2026-12-25/report.md).
+
+### Real open-source bugs
+
+Five public issues from four small Python libraries, filed and fixed upstream between September and October 2026. Each ran on the code it was filed against, with git history cut at that commit so the upstream fix cannot be found, and was scored against the fix's location and the fix's own regression test. Where a report named its own cause or fix, that part was withheld; every case file lists what ([`sources/github/issues/`](sources/github/issues/)). Three runs each, with the LLM decider:
+
+| Issue | No model: root cause | Root cause exact | Fix validated | Correct fix |
+|---|---:|---:|---:|---:|
+| [tkem/cachetools#435](https://github.com/tkem/cachetools/issues/435) — a `cachedmethod` called through its class raises `AttributeError` | close | 3/3 | 3/3 | 0/3 |
+| [tkem/cachetools#440](https://github.com/tkem/cachetools/issues/440) — a failed TTL insertion leaves an unusable entry | close | 3/3 | 3/3 | 3/3 |
+| [python-semver#484](https://github.com/python-semver/python-semver/issues/484) — an `rc3` prerelease bumps back to `rc.1` | close | 3/3 | 2/3 | 2/3 |
+| [parse#249](https://github.com/r1chardj0n3s/parse/issues/249) — `{:F}` rejects negative numbers; `f`/`F` reject `nan`/`inf` | close | 3/3 | 3/3 | 3/3 |
+| [more-itertools#1304](https://github.com/more-itertools/more-itertools/issues/1304) — `ichunked(…, 0)` raises instead of yielding nothing | exact | 3/3 | 3/3 | 3/3 |
+| **All five** | **1/5 exact** | **15/15** | **14/15** | **11/15** |
+
+<sub>Median cost $0.014–0.025 per run. Root cause exact means the file and function upstream changed; correct fix means it passes the fix's own regression test. *No model* is a control that blames the first function the report calls: it lands in the right file or module on all five and on the exact function in one, so these reports already point near the defect ([`evals/controls/`](evals/controls/)). The semver hidden test is adapted from upstream's: the issue accepts `rc4` or `rc.4`, so the old-style cases accept either. One semver run was escalated to a human by the fix-strategy decision (a change to version-numbering behaviour) and made no fix. Every cachetools#435 fix made the reported call work but broke keyword access to the instance and `__wrapped__`, which upstream's test also checks.</sub>
+
+**Four more, in Go and TypeScript, ready to run.** [shopspring/decimal#461](https://github.com/shopspring/decimal/issues/461) (`Ln(10, 5)` rounds to `2.30258`), [mattn/go-runewidth#113](https://github.com/mattn/go-runewidth/issues/113) (`IsEastAsian` false for `ja_JP`, `zh_CN.GB18030`), [radashi#482](https://github.com/radashi-org/radashi/issues/482) (`toggle` appends instead of removing a matching `undefined`) and [chrono#655](https://github.com/wanasit/chrono/issues/655) (a `24:` label swallows the date after it) — built the same way, each hidden test checked to fail on the buggy commit and pass with the upstream fix in its own sandbox image. Not run yet (it needs API credit), so they add no numbers above.
+
+### Our own bug catalog
+
 <div align="center">
 <img src="docs/assets/results.svg" alt="Evaluation of 25 catalog bugs end to end: per-bug root cause, validated fix and hidden-test result" width="100%">
 </div>
 
-Every catalog bug was injected into the MiniRide repos, discovered from simulated rider traffic, and run through the whole pipeline with no human in the loop. The agent never sees the answer key; an evaluator scores its root cause against the catalog and runs **hidden tests** on its fix. The card above is drawn from [`evals/reports/2026-10-15`](evals/reports/2026-10-15/report.md) by `make readme-assets`; nothing in it is typed by hand. The top grid shows every catalog bug's latest **three-seed** run: all 25 on commit `d7cf020` (`make eval-full`), with the 8 bugs re-run after the last round of fixes (marked •) on `becdbde`; amber means the seeds disagreed or the root cause was only close, grey means a miss. Against the first one-seed run on the code of 2026-10-07, root cause right or close went from 64% to **80%**, exact from 48% to **65%**, and hidden tests passing from 47% to **80%**, at a median of **$0.014** a run. The panel below compares the re-run bugs before and after those fixes.
+We wrote these bugs and the agent, so read them as a map of strengths and gaps, not as a success rate. Each bug was injected into the MiniRide repos, discovered from simulated rider traffic, and run through the whole pipeline with no human in the loop. The agent never sees the answer key; an evaluator scores its root cause and runs **hidden tests** on its fix. The top grid is one sweep of all 25 bugs on one version (`d7cf020`, `make eval-full`): amber means the runs disagreed or the root cause was only close, grey means a miss. The panel below it shows bugs re-run on other versions. `make readme-assets` draws the card from the report; nothing in it is typed by hand.
+
+Until 2026-12-25 this page said 80% of hidden tests passed. That left out runs that made no fix, and it swapped eight bugs' results for a re-run made after fixing what they had failed on. The runs are the same; only the counting changed.
 
 <table>
 <tr>
 <td width="50%" valign="top">
 
 **What works**
-- **Crash-data bugs in one repo** — locale and currency edge cases, a nil-map panic, a removed `await`, a background poller draining battery: ten code bugs pass every lane (root cause, validated fix, hidden test) in all three seeds.
+- **Crash-data bugs in one repo** — locale and currency edge cases, a nil-map panic, a removed `await`, a background poller draining battery: ten of the 19 code bugs pass every check (root cause, validated fix, hidden test) in all three runs.
 - **Following a rider's report into the backend** — with the cross-repo hand-off, a rider's in-app report leads the investigation into the service that holds the defect, and the fix moves there: the cross-city matching bug now passes every lane in all three seeds and a payments tariff typo is fixed in all three (hidden test in two); none of the six report-only services bugs had the right root cause before.
-- **Fix quality after reading failed runs** — three harness fixes (a Python sandbox that lost its interpreter, an evaluator that never allowed a retry, an edit tool that rejected near-misses) took hidden-test passes on the eight re-run bugs from 0 to 5; across the catalog, 74% of hidden tests now pass.
+- **Fix quality after reading failed runs** — three harness fixes (a Python sandbox that lost its interpreter, an evaluator that never allowed a retry, an edit tool that rejected near-misses) took correct fixes on the eight re-run bugs from 0 to 5 (one run each).
 - **Saying "not our bug"** — a carrier outage and an ETA complaint about intended behaviour were routed, not "fixed".
-- **Routing what isn't ours** — after routing on the root cause's own category, a single-device WebView crash, a vendored-SDK hang and a flag misconfiguration went from misses (or code fixes that shouldn't exist) to exact in most seeds, at about a cent a run instead of five to ten.
-- **Cost** — a median of $0.014 per end-to-end run on `openai/gpt-6-luna`; the whole three-seed sweep cost under $2.
+- **Routing what isn't ours** (in the later re-run, not in the sweep's numbers) — after routing on the root cause's own category, a single-device WebView crash, a vendored-SDK hang and a flag misconfiguration went from misses (or code fixes that shouldn't exist) to exact in most seeds, at about a cent a run instead of five to ten.
+- **Cost** — a median of $0.016 per end-to-end run on `openai/gpt-6-luna`; the whole three-seed sweep cost under $2.
 
 </td>
 <td width="50%" valign="top">
@@ -105,7 +135,7 @@ Every catalog bug was injected into the MiniRide repos, discovered from simulate
 - **Stopping where the symptom surfaced** — a CORS change and a payments panic were blamed on the client's gateway address and on the gateway's timeout, in every seed: the investigation doesn't yet follow a failed call to the service it called.
 - **Fixes narrower than the regression** — some fixes pass the agent's own test but not the hidden one: a fix restored the retry key but kept the shortened timeout from the same commit; another added the one missing city instead of handling a missing city. Prompt rules and a second agent's independent test didn't change this; a no-model check that re-spells the reported call rejects every narrow fix in a replay, not yet proven live ([below](#widening-narrow-fixes-four-attempts)).
 - **An active incident still loses to suspicious code** — the database incident was in the evidence and a subagent named it, yet every seed blamed client code; and one gateway bug got worse after the last prompt round.
-- **Seeds still disagree** on ten bugs, so one run of a bug proves little; one root cause was exact in every seed yet escalated to a human each time, because the agent left the mechanism "unconfirmed" without reading the code.
+- **Runs of the same bug disagree** on eight of 25, so one run of a bug proves little; one root cause was exact in every seed yet escalated to a human each time, because the agent left the mechanism "unconfirmed" without reading the code.
 - **Diminishing returns** — the last round of prompt rules helped some bugs and cost others (a carrier outage moved from `network` to `infra`), so tuning stopped there; the report lists each before → after.
 - **Trimming context** — three measured attempts, none switched on: capping file reads (`DA_CONTEXT=lean`) made agents read more often and *raised* input per run; clearing old tool results in batches (`clear`) cut input per turn by about a sixth but lowered the cache hit rate, so cost barely moved; compacting old steps into notes (`compact`, three bugs before the API credit ran out) saved nothing per turn. The report's *Context by arm* table has the numbers.
 
@@ -133,26 +163,11 @@ So the replay's "Clef" and "Clef-flash" columns and the `no-clef` ablation compa
 
 <sub>Accuracy against the catalog's answers. The three replays are the report's "Clef", "Clef-flash" and "LLM decider" columns, all answered by the LLM; their spread (up to 13 points on D01) is the LLM's run-to-run variation. Rules win on triage and test tier — those templates need rework whichever model answers them.</sub>
 
-**End to end, two LLM-decided arms differ only by noise.** The "with Clef" runs and the `no-clef` arm (one run per bug, all 24 discovered bugs) were both decided by the LLM: root cause right or close 0.79 vs 0.75, exact 0.64 vs 0.58, code-bug fixes validated 0.80 vs 0.78, hidden tests passing 0.67 vs 0.61, at the same cost. That is a measure of how much the same setup varies between runs, not of Clef. Measuring Clef needs the token fixed, a check that the ledger records `backend: workers_ai`, and the replay and ablation run again. Until then the case for the decision layer is auditability (a ledger of every call, act/escalate bands, a fallback that keeps runs going), not accuracy.
+**End to end, two LLM-decided arms differ only by noise.** The "with Clef" runs and the `no-clef` arm (one run per bug, all 24 discovered bugs) were both decided by the LLM: root cause right or close 0.79 vs 0.75, exact 0.64 vs 0.58, code-bug fixes validated 0.80 vs 0.78, correct fixes 0.67 vs 0.61, at the same cost. That is a measure of how much the same setup varies between runs, not of Clef. Measuring Clef needs the token fixed, a check that the ledger records `backend: workers_ai`, and the replay and ablation run again. Until then the case for the decision layer is auditability (a ledger of every call, act/escalate bands, a fallback that keeps runs going), not accuracy.
 
-<sub>25 synthetic bugs, three seeds each in the top grid — read it as strengths and gaps, not precise rates. The report also has a decision-level evaluation (accuracy, Brier, calibration per decision), a replay of the logged decisions across three deciders (all answered by the LLM fallback — see above) and a rules baseline, and every caveat. All runs use `openai/gpt-6-luna`. Reproduce: <code>debugassist eval run --bugs all</code> · <code>debugassist eval replay</code> · <code>debugassist eval report</code>.</sub>
+<sub>The report also has a decision-level evaluation (accuracy, Brier, calibration per decision), a replay of the logged decisions across three deciders (all answered by the LLM fallback — see above) and a rules baseline, and every caveat. All runs use `openai/gpt-6-luna`. Reproduce: <code>debugassist eval run --bugs all</code> · <code>debugassist eval replay</code> · <code>debugassist eval report</code>.</sub>
 
-### Real open-source bugs
-
-Beyond the synthetic catalog: five public issues from four small Python libraries, filed and fixed upstream between September and October 2026. Each ran on the code it was filed against, with git history cut at that commit so the upstream fix cannot be found, and was scored against the fix's location and the fix's own regression test. Where a report named its own cause or fix, that part was withheld; every case file lists what ([`sources/github/issues/`](sources/github/issues/)). Three runs each, with the LLM decider:
-
-| Issue | Root cause exact | Fix validated | Upstream's test passes |
-|---|---:|---:|---:|
-| [tkem/cachetools#435](https://github.com/tkem/cachetools/issues/435) — a `cachedmethod` called through its class raises `AttributeError` | 3/3 | 3/3 | 0/3 |
-| [tkem/cachetools#440](https://github.com/tkem/cachetools/issues/440) — a failed TTL insertion leaves an unusable entry | 3/3 | 3/3 | 3/3 |
-| [python-semver#484](https://github.com/python-semver/python-semver/issues/484) — an `rc3` prerelease bumps back to `rc.1` | 3/3 | 2/3 | 2/3 |
-| [parse#249](https://github.com/r1chardj0n3s/parse/issues/249) — `{:F}` rejects negative numbers; `f`/`F` reject `nan`/`inf` | 3/3 | 3/3 | 3/3 |
-| [more-itertools#1304](https://github.com/more-itertools/more-itertools/issues/1304) — `ichunked(…, 0)` raises instead of yielding nothing | 3/3 | 3/3 | 3/3 |
-| **All five** | **15/15** | **14/15** | **11/15** |
-
-<sub>Median cost $0.014–0.025 per run. Root cause exact means the file and function upstream changed. The semver hidden test is adapted from upstream's: the issue accepts `rc4` or `rc.4`, so the old-style cases accept either. One semver run was escalated to a human by the fix-strategy decision (a change to version-numbering behaviour) and made no fix. Every cachetools#435 fix made the reported call work but broke keyword access to the instance and `__wrapped__`, which upstream's test also checks.</sub>
-
-**Four more, in Go and TypeScript, ready to run.** [shopspring/decimal#461](https://github.com/shopspring/decimal/issues/461) (`Ln(10, 5)` rounds to `2.30258`), [mattn/go-runewidth#113](https://github.com/mattn/go-runewidth/issues/113) (`IsEastAsian` false for `ja_JP`, `zh_CN.GB18030`), [radashi#482](https://github.com/radashi-org/radashi/issues/482) (`toggle` appends instead of removing a matching `undefined`) and [chrono#655](https://github.com/wanasit/chrono/issues/655) (a `24:` label swallows the date after it) — built the same way, each hidden test checked to fail on the buggy commit and pass with the upstream fix in its own sandbox image. Not run yet (it needs API credit), so they add no numbers above.
+### What we tried on the real bugs
 
 #### Widening narrow fixes: four attempts
 
@@ -199,9 +214,9 @@ API and the mock; no live app yet.
 ## ⚠️ Limitations
 
 Read the numbers above with these in mind:
-- **Synthetic bugs, one app.** All 27 catalog bugs were written and injected by the author into MiniRide, a small app built for this project. "80% root cause right" is 80% on the 25 evaluated bugs designed here, not on real-world crashes. Five [real open-source bugs](#real-open-source-bugs) have been run so far — small Python libraries, three runs each; that is a sample, not a benchmark.
+- **Synthetic bugs, one app.** All 27 catalog bugs were written and injected by the author into MiniRide, a small app built for this project. "66% correct fixes" is 66% of attempts on the 19 code bugs designed here, not on real-world crashes. Five [real open-source bugs](#real-open-source-bugs) have been run so far — small Python libraries, three runs each; that is a sample, not a benchmark.
 - **Same author, both sides.** The catalog and the agent skills were written by the same person. Skills are generic and linted for leaks, and the answer key (`groundtruth/`) never reaches the agent, but it is in this public repo, so a model trained on it later could be contaminated.
-- **Small samples.** Three seeds per bug, 25 bugs. Seeds still disagree on ten bugs; treat single-bug differences between arms as noise unless they repeat.
+- **Small samples.** Three seeds per bug, 25 bugs. Runs of the same bug disagree on eight of them, and runs of one bug are not independent, so the intervals above are too narrow; treat single-bug differences between arms as noise unless they repeat.
 - **No plain-agent comparison yet.** A baseline arm — one tool-using agent with the same issue, worktree and tools and none of the plan (`debugassist baseline`, eval config `baseline`) — is built and graded by the same scorer, but has not been run, so nothing here shows how much the plan adds over a plain agent.
 - **Clef is unmeasured.** See [Does Clef help?](#does-clef-help-not-measured-yet): every recorded evaluation decision was answered by the LLM fallback.
 - **The live stack is hard to reproduce elsewhere.** `miniride-services` is a private submodule, the Clef token is IP-restricted, and the stack needs Docker with about 10 GB of RAM. A plain clone runs every test and regenerates the full evaluation report from the committed runs ([Quickstart](#-quickstart)), but not new live runs.
@@ -218,9 +233,9 @@ Read the numbers above with these in mind:
 ## 🧭 How it works
 
 <div align="center">
-<img src="docs/assets/overview.svg" alt="Overview: Vitals, BugDrop and telemetry feed DebugAssist; Cloudflare Clef decides, LLMs reason, tools run in a network-less Docker sandbox; outcomes are a pull request, a Jira ticket and a proposed flag rollback, all through a policy gate" width="100%">
+<img src="docs/assets/overview.svg" alt="Overview: Vitals, BugDrop and telemetry feed DebugAssist; a decider answers judgement calls (Clef or your LLM), LLMs reason, tools run in a network-less Docker sandbox; outcomes are a pull request, a Jira ticket and a proposed flag rollback, all through a policy gate" width="100%">
 <br><br>
-<img src="docs/assets/pipeline.svg" alt="The pipeline: ingest, triage, context, root cause, mitigate, reproduce, fix, validate, ship gate, PR and ticket, with Clef decision points and a retry loop from validate back to reproduce" width="100%">
+<img src="docs/assets/pipeline.svg" alt="The pipeline: ingest, triage, context, root cause, mitigate, reproduce, fix, validate, ship gate, PR and ticket, with its decision points and a retry loop from validate back to reproduce" width="100%">
 </div>
 
 <details>

@@ -23,7 +23,7 @@ import matplotlib.pyplot as plt
 
 from debugassist.core.policy import ROOT
 from debugassist.evals import metrics
-from debugassist.evals.score import fix_success
+from debugassist.evals.score import correct_fix, fix_success, wrong_approval
 from debugassist.evals.stats import mcnemar, rate_with_interval
 
 matplotlib.rcParams["svg.hashsalt"] = "debugassist"  # stable ids instead of random ones per render
@@ -33,6 +33,12 @@ REPORTS = ROOT / "evals" / "reports"
 # Every change to how saved runs are scored, newest first. All saved runs were rescored (`debugassist eval
 # rescore`) when each was made; the report lists them so a number can be compared with an older report.
 SCORER_CHANGES = [
+    (
+        "2026-12-25",
+        "**correct_fix** and **wrong_approval** added; no saved row changed. hidden_tests_pass leaves out runs that "
+        "made no fix, so the full-d7cf020 sweep read 37/50 (74%) where 37 of its 56 attempts on code bugs ended in "
+        "a correct fix (66%). correct_fix counts every attempt and is now the main result.",
+    ),
     (
         "2026-11-07",
         "**validated** counts a validated fix only where the catalog expects a fix. Before, 4 runs of the "
@@ -79,6 +85,12 @@ def _ms(values: list[float]) -> str:
     return f"{mean(values):.3g} ± {pstdev(values):.2g}" if len(values) > 1 else f"{values[0]:.3g}"
 
 
+def _pooled(rows: list[dict[str, Any]], pred: Callable[[dict[str, Any]], bool | None]) -> tuple[int, int]:
+    """Successes and trials over the rows the metric applies to (None: it doesn't)."""
+    values = [v for r in rows if (v := pred(r)) is not None]
+    return sum(values), len(values)
+
+
 def by_config(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Per configuration: rates per seed, then mean ± std across seeds (the SPEC's ≥3 seeds)."""
     groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
@@ -99,6 +111,8 @@ def by_config(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         sims = [float(r["diff_similarity"]) for r in rs if r.get("diff_similarity") is not None]
         shipped = [r for r in rs if r.get("outcome")]
         hidden = [r for r in rs if r.get("hidden_tests") is not None]
+        fixed, attempts = _pooled(rs, correct_fix)
+        wrong, approved = _pooled(rs, wrong_approval)
         out.append(
             {
                 "config": config,
@@ -111,6 +125,8 @@ def by_config(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 # Only runs that reached the ship gate have an outcome (full runs stop after validation).
                 "outcome_ok": f"{sum(1 for r in shipped if r['outcome_ok'])}/{len(shipped)}",
                 "validated": _ms(per_seed(fix_success)),
+                "correct_fix": f"{fixed}/{attempts}" if attempts else "–",
+                "wrong_approval": f"{wrong}/{approved}" if approved else "–",
                 "hidden_tests_pass": f"{sum(1 for r in hidden if r['hidden_tests'])}/{len(hidden)}"
                 if hidden
                 else "–",
@@ -147,6 +163,8 @@ def intervals_by_config(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "rca_exact_or_directional": ci(rs, lambda r: r["rca"] in ("exact", "directional")),
                 "category_ok": ci(rs, lambda r: bool(r["category_ok"])),
                 "validated": ci(rs, fix_success),
+                "correct_fix": rate_with_interval(*_pooled(rs, correct_fix)),
+                "wrong_approval": rate_with_interval(*_pooled(rs, wrong_approval)),
                 "hidden_tests_pass": ci(hidden, lambda r: bool(r["hidden_tests"])),
             }
         )
@@ -162,18 +180,20 @@ def paired_comparisons(rows: list[dict[str, Any]], alpha: float = 0.05) -> list[
     for r in rows:
         if "rca" in r:
             by[r["config"]][(str(r["bug"]), int(r["seed"]))] = r
-    metrics_: dict[str, Callable[[dict[str, Any]], bool]] = {
+    metrics_: dict[str, Callable[[dict[str, Any]], bool | None]] = {
         "rca_exact": lambda r: r["rca"] == "exact",
         "validated": fix_success,
+        "correct_fix": correct_fix,
     }
     out: list[dict[str, Any]] = []
     names = sorted(by)
     for i, a in enumerate(names):
         for b_name in names[i + 1 :]:
-            keys = sorted(set(by[a]) & set(by[b_name]))
-            if not keys:
-                continue
+            shared = sorted(set(by[a]) & set(by[b_name]))
             for metric, pred in metrics_.items():
+                keys = [k for k in shared if pred(by[a][k]) is not None and pred(by[b_name][k]) is not None]
+                if not keys:
+                    continue
                 only_a = sum(1 for k in keys if pred(by[a][k]) and not pred(by[b_name][k]))
                 only_b = sum(1 for k in keys if pred(by[b_name][k]) and not pred(by[a][k]))
                 p = mcnemar(only_a, only_b)
@@ -548,11 +568,11 @@ runs between configurations are noise. "± x" is the standard deviation across s
 
 ## Pipeline, by configuration
 
-{_md_table(cfg, ["config", "runs", "bugs", "seeds", "rca_exact", "rca_exact_or_directional", "category_ok", "outcome_ok", "validated", "hidden_tests_pass", "diff_similarity", "unsupported_claims", "turns", "usd", "time_to_rca_s"])}
+{_md_table(cfg, ["config", "runs", "bugs", "seeds", "rca_exact", "rca_exact_or_directional", "category_ok", "outcome_ok", "validated", "correct_fix", "wrong_approval", "hidden_tests_pass", "diff_similarity", "unsupported_claims", "turns", "usd", "time_to_rca_s"])}
 The same rates pooled over every run of a configuration, with 95% Wilson intervals: two configurations differ only
 where their intervals leave room for it.
 
-{_md_table(intervals_by_config(rows), ["config", "rca_exact", "rca_exact_or_directional", "category_ok", "validated", "hidden_tests_pass"])}
+{_md_table(intervals_by_config(rows), ["config", "rca_exact", "rca_exact_or_directional", "category_ok", "validated", "correct_fix", "wrong_approval", "hidden_tests_pass"])}
 Paired comparisons: each pair of configurations on the same bugs and seeds; `only_a` / `only_b` count the runs
 one got right and the other did not, and the exact McNemar test says whether that split is more than chance.
 
@@ -560,7 +580,11 @@ one got right and the other did not, and the exact McNemar test says whether tha
 {_prereg_section(rows)}
 ![RCA accuracy by configuration](rca_by_config.svg)
 
-Definitions: **validated** = the fix passed validation (reproduction fails before, passes after) on a bug
+Definitions: **correct_fix** (the main result) = of every attempt at a bug that needs a code fix, the share whose fix
+passes the hidden tests; a run that escalated or made no fix is a miss. **wrong_approval** = of the fixes the pipeline
+validated itself, the share that were wrong: the hidden tests fail, or the bug was never ours to fix.
+**hidden_tests_pass** = the same hidden tests over only the runs that made a fix, so it reads higher.
+**validated** = the fix passed validation (reproduction fails before, passes after) on a bug
 the catalog expects a fix for; **exact** = file and function match ground truth; **directional** = right file or
 module; for "not our bug" cases, exact = routed with the right category and no fix attempted. **hidden tests** =
 the catalog's hidden tests pass on the agent's change (run by the evaluator in a copy of the worktree).

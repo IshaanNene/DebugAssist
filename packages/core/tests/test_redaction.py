@@ -52,6 +52,9 @@ def test_redacts_nested_structures_and_coordinates() -> None:
 SECRETS = [  # every credential in .env.example, with realistic fake values (audit P3-14)
     ("GROQ_CLOUD_API={}", "gsk_0123456789abcdefABCDEFghij"),
     ("OPEN_ROUTER_API_KEY={}", "sk-or-v1-0123456789abcdef0123456789abcdef"),
+    ("GEMINI_API_KEY={}", "AQ.Ab0123456789cdefGHIJ_klmnop-qrst"),
+    ("a Gemini key {} alone", "AQ.Ab0123456789cdefGHIJ_klmnop-qrst"),
+    ("a Google key {} alone", "AIzaSy0123456789abcdefABCDEF_ghijklm-no"),
     ("CLOUDFLARE_API_KEY={}", "Abc123def456Ghi789jkl012MNO345pqr678stu9"),
     ("GITHUB_TOKEN={}", "ghp_0123456789abcdefABCDEFghijklmnopqr"),
     ("JIRA_API_KEY={}", "ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz0123"),

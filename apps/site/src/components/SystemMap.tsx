@@ -64,7 +64,7 @@ function stages(servers: number, tools: number, templates: number): Stage[] {
       tone: "mark",
       parts: [
         { id: "plan", name: "Plan", sub: "LangGraph", icon: "list", text: "A fixed graph in code. No model chooses the next step." },
-        { id: "clef", name: "Decisions", sub: "Clef", icon: "split", text: `${templates} typed judgement calls, each answered with a probability that policy turns into an action.` },
+        { id: "clef", name: "Decisions", sub: "Clef or your LLM", icon: "split", text: `${templates} typed judgement calls, each answered with a probability that policy turns into an action.` },
         { id: "agents", name: "Agents", sub: "LLM", icon: "prompt", text: "Explain the defect from evidence, write the failing test, then write the fix." },
         { id: "sandbox", name: "Sandbox", sub: "no network", icon: "box", text: "A throwaway git worktree. Tests run in a container without network access." },
       ],

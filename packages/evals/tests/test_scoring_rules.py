@@ -30,3 +30,23 @@ def test_a_validated_fix_counts_only_where_a_fix_is_expected() -> None:
     assert score.fix_success(fixed) and fixed["discovery_to_rca_s"] is None
     assert score.normalize(fixed, ours) == fixed  # idempotent: rescoring twice changes nothing
     assert score.fix_success({"validated": True})  # rows from before the field: as they were
+
+
+def test_every_attempt_at_a_code_bug_counts_toward_a_correct_fix() -> None:
+    right = {"expects_fix": True, "validated": True, "hidden_tests": True}
+    narrow = {"expects_fix": True, "validated": True, "hidden_tests": False}
+    gave_up = {"expects_fix": True, "validated": False, "hidden_tests": None}
+    not_ours = {"expects_fix": False, "validated": False, "hidden_tests": None}
+    unscored = {"expects_fix": True, "validated": True, "hidden_tests": None}
+    rows = (right, narrow, gave_up, not_ours, unscored)
+    assert [score.correct_fix(r) for r in rows] == [True, False, False, None, None]
+
+
+def test_a_wrong_approval_is_a_validated_fix_that_should_not_ship() -> None:
+    right = {"expects_fix": True, "validated": True, "hidden_tests": True}
+    narrow = {"expects_fix": True, "validated": True, "hidden_tests": False}
+    caught = {"expects_fix": True, "validated": False, "hidden_tests": False}
+    not_ours = {"expects_fix": False, "validated": True, "hidden_tests": None}
+    unscored = {"expects_fix": True, "validated": True, "hidden_tests": None}
+    rows = (right, narrow, caught, not_ours, unscored)
+    assert [score.wrong_approval(r) for r in rows] == [False, True, None, True, None]

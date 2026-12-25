@@ -33,14 +33,15 @@ The one write tool an agent can reach, `rollback_flag`, asks the policy gate fir
 
 ## 🧠 LLM providers
 
-Agents and the LLM decider use any OpenAI-compatible API; two providers are integrated and tested live.
+Agents and the LLM decider use any OpenAI-compatible API; three providers are integrated and tested live.
 
 | Provider | Model | Notes |
 |---|---|---|
 | **OpenRouter** | `openai/gpt-6-luna` (current) | Tools, strict structured outputs and `seed` on every host. OpenAI-hosted models route to one host so prompt caches hit; cache reads are priced. |
 | **GroqCloud** | `openai/gpt-oss-120b` | Free plan works: requests are held under its tokens-per-minute limit by a token budget and history trimming. |
+| **Gemini** | `gemini-4-hydrogen` | Tools, structured output and decisions checked live with small calls; no full pipeline run yet. The free tier allows 5 requests a minute for this model. |
 
-`LLM_PROVIDER` / `LLM_MODEL` pick them; capabilities and prices are read per model, so the pipeline adapts: native JSON schema or function calling, reasoning effort only where supported, and `LLM_STRUCTURED_OUTPUTS=false` for models whose structured-output hosts are scarce. Decisions themselves come from **Cloudflare Clef** on Workers AI. See [ADR 0007](../docs/adr/0007-llm-providers.md) and [PLAN A11–A13](../docs/PLAN.md).
+`LLM_PROVIDER` / `LLM_MODEL` pick them; capabilities and prices are read per model, so the pipeline adapts: native JSON schema or function calling, reasoning effort only where supported, and `LLM_STRUCTURED_OUTPUTS=false` for models whose structured-output hosts are scarce. Decisions themselves come from **Cloudflare Clef** on Workers AI. See [ADR 0007](../docs/adr/0007-llm-providers.md) and [PLAN A11–A14](../docs/PLAN.md).
 
 ## 🗂️ Repository map
 

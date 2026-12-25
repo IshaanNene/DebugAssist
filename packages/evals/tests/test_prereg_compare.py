@@ -52,3 +52,22 @@ def test_the_control_is_compared_on_the_arms_own_runs() -> None:
     rows.append(row("p1-routed", "N1", 1, exact=True, control=None))  # not-our-bug: no control
     [c] = prereg.compare([a], rows)
     assert (c["pairs"], c["only_arm"], c["verdict"]) == (7, 7, "met")
+
+
+def test_giving_up_costs_an_arm_its_pair_on_correct_fix() -> None:
+    """The pipeline escalates half the bugs the baseline fixes: hidden_tests_pass drops those pairs, correct_fix
+    counts them."""
+    mine = [row("p1-routed", f"B{i}", 1, exact=True, hidden=True if i < 8 else None) for i in range(16)]
+    theirs = [row("p1-baseline", f"B{i}", 1, exact=True, hidden=True) for i in range(16)]
+    pairs: dict[str, Any] = {}
+    for metric in ("hidden_tests_pass", "correct_fix"):
+        a = arm(comparisons=[{"metric": metric, "versus": "p1-baseline", "expect": "better"}])
+        [c] = prereg.compare([a], mine + theirs)
+        pairs[metric] = (c["pairs"], c["only_arm"], c["only_versus"])
+    assert pairs == {"hidden_tests_pass": (8, 0, 0), "correct_fix": (16, 0, 8)}
+
+
+def test_the_phase_1_arms_compare_fixes_on_every_attempt() -> None:
+    for a in prereg.load():
+        metrics = {c.metric for c in a.comparisons} | {c.metric for c in a.checks}
+        assert "hidden_tests_pass" not in metrics, a.arm

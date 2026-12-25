@@ -16,7 +16,7 @@ import {
   featuredRun,
   bisectReplay,
   fixWidth,
-  realBugs,
+  realBugs, realTotals,
   results,
   type ContextArm,
 } from "@/lib/data";
@@ -31,12 +31,10 @@ export default function Home() {
   const reals = realBugs();
   const fw = fixWidth();
   const bis = bisectReplay();
-  const foundBisect = bis.find((b) => b.found > 0);
   const f = facts();
   const run = featuredRun(data);
-  const latest = data.arms[data.arms.length - 1];
-  const pct = (v: number) => (latest?.seeded ? `${v}%` : `${v}`);
-  // a share in [0, 1] as a whole percent (the tokens section); `pct` above is for values already in percent
+  const real = realTotals(reals);
+  // a share in [0, 1] as a whole percent (the tokens section)
   const frac = (v: number) => `${Math.round(v * 100)}%`;
   const report = doc(`evals/reports/${data.report}/report.md`);
   const v = (i: number) => ({ ["--i" as string]: i });
@@ -51,40 +49,11 @@ export default function Home() {
       <Motion />
       <Shortcuts map={{ g: GH, d: doc("README.md"), r: "#results", s: "#start" }} />
 
-      {foundBisect ? (
-        <a href="#real" className="group block border-b border-line bg-surface-1 py-2 text-center text-[12.5px] text-t2 hover:text-t1">
-          <span className="mr-2 inline-flex h-[18px] items-center bg-t1 px-1.5 font-mono text-[10px] uppercase tracking-[0.05em] text-surface">new</span>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-t3">culprit commit, proven</span> ·{" "}
-          {foundBisect.issue.replace("https://github.com/", "").replace("/issues/", "#")} bisects to {foundBisect.commit.slice(0, 7)}{" "}
-          in {foundBisect.found}/{foundBisect.tests} runs, by running the agent&apos;s test · and a GitHub App for your
-          repos · <span className="underline underline-offset-2">see how</span>{" "}
-          <span className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
-        </a>
-      ) : latest?.seeded ? (
-        <a href={report} className="group block border-b border-line bg-surface-1 py-2 text-center text-[12.5px] text-t2 hover:text-t1">
-          <span className="mr-2 inline-flex h-[18px] items-center bg-t1 px-1.5 font-mono text-[10px] uppercase tracking-[0.05em] text-surface">new</span>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-t3">re-run after the fixes</span> · hidden tests
-          passing {pct(latest.passed[0])} → {pct(latest.passed[1])} on {latest.bugs.length} bugs ·{" "}
-          <span className="underline underline-offset-2">read the report</span>{" "}
-          <span className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
-        </a>
-      ) : before && ctxArms.length > 1 ? (
-        <a href={report} className="group block border-b border-line bg-surface-1 py-2 text-center text-[12.5px] text-t2 hover:text-t1">
-          <span className="mr-2 inline-flex h-[18px] items-center bg-t1 px-1.5 font-mono text-[10px] uppercase tracking-[0.05em] text-surface">new</span>
-          <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-t3">context engineering, measured</span> · input
-          per turn {ctxArms.map((a) => `${a.arm} ${kTok(a.perTurn)}`).join(" · ")} ·{" "}
-          <span className="underline underline-offset-2">read why</span>{" "}
-          <span className="inline-block transition-transform group-hover:translate-x-0.5">→</span>
-        </a>
-      ) : (
-        latest && (
-          <a href={report} className="group block border-b border-line bg-surface-1 py-2 text-center text-[12.5px] text-t2 hover:text-t1">
-            <span className="font-mono text-[10.5px] uppercase tracking-[0.05em] text-t3">re-run · {latest.name}</span> · hidden
-            tests passing {pct(latest.passed[0])} → {pct(latest.passed[1])} on {latest.bugs.length} bugs ·{" "}
-            <span className="underline underline-offset-2">read the report</span>
-          </a>
-        )
-      )}
+      <a href="#results" className="group block border-b border-line bg-surface-1 px-4 py-2 text-center text-[13px] text-t2 hover:text-t1">
+        Results recounted so every attempt counts: {real.correct.k} of {real.correct.n} correct fixes on real bugs,{" "}
+        {data.fixes.correct.k} of {data.fixes.correct.n} on our catalog.{" "}
+        <span className="underline underline-offset-2">See the results</span>
+      </a>
 
       <SiteHeader />
 
@@ -107,7 +76,7 @@ export default function Home() {
                 )}
                 <Dot />
                 <span>
-                  <b className="font-medium text-t1">{f.templates}</b> Clef decision templates
+                  <b className="font-medium text-t1">{f.templates}</b> decision templates
                 </span>
                 <Dot />
                 <span>
@@ -263,27 +232,115 @@ export default function Home() {
             <Mark>Measured</Mark>, not claimed.
           </H2>
           <Lead className="mt-5">
-            {data.catalog.total} bugs injected into a small ride-hailing app as natural-looking release commits —{" "}
-            {data.catalog.code} that need a code fix, {data.catalog.notOurs} where the right answer is to route it. The
-            agent never sees the answer key; an evaluator scores its root cause and runs hidden tests on its fix.
-            {data.catalog.evaluated < data.catalog.total &&
-              ` The results cover the first ${data.catalog.evaluated}; the ${data.catalog.total - data.catalog.evaluated} added since have not been run yet.`}{" "}
-            Built from{" "}
+            The number that matters is how many attempts end in a correct fix. A run that gives up counts as a miss. Ranges
+            are 95% intervals, and runs of the same bug aren&apos;t independent, so the real uncertainty is wider. Everything
+            here comes from{" "}
             <a className="text-t1 underline underline-offset-2" href={report}>
               evals/reports/{data.report}
             </a>
             .
           </Lead>
-          <div className="mt-12">
+          <h3 className="fx mt-14 font-display text-[28px] font-medium tracking-[-0.025em] text-t1">Real open-source bugs</h3>
+          <div className="cbox mt-5">
+            <div className="grid gap-px bg-line md:grid-cols-3">
+              {(
+                [
+                  [`${real.correct.k} of ${real.correct.n}`, "attempts ended in a correct fix", `${real.correct.pct}% · range ${real.correct.lo}–${real.correct.hi}%`],
+                  [`${real.wrong.k} of ${real.wrong.n}`, "fixes it validated were wrong", `on ${real.wrongBugs} of ${reals.length} bugs: they passed its own test, not the maintainers'`],
+                  [`${real.exact.k} of ${real.exact.n}`, "root causes named the exact function", `with no model: ${real.controlExact} of ${reals.length} bugs`],
+                ] as const
+              ).map(([value, label, note], i) => (
+                <div key={label} className="fx bg-surface p-6" style={v(i)}>
+                  <div className="font-display text-[44px] font-medium leading-none tracking-[-0.035em] text-t1 tabular-nums">{value}</div>
+                  <div className="mt-3 text-[15px] leading-snug text-t2">{label}</div>
+                  <div className="mt-1 text-[13px] leading-snug text-t3">{note}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+          {reals.length > 0 && (
+            <div id="real" className="fx cbox no-top -mt-px p-6">
+              <p className="max-w-[80ch] text-[15px] leading-[1.6] text-t2">
+                Public issues from four small Python libraries. Each ran {reals[0].runs} times on the code it was filed
+                against, with the git history cut there so the upstream fix can&apos;t be found. Where a report named its
+                own cause, we withheld that part. A fix is correct when it passes the maintainers&apos; own regression
+                test, which we adapted for one issue that accepts two answers.
+              </p>
+              <div className="mt-5 overflow-x-auto">
+                <table className="w-full min-w-[680px] text-left text-[13px]">
+                  <thead>
+                    <tr className="font-mono text-[11px] text-t3">
+                      <th className="pb-2 font-normal">issue</th>
+                      <th className="pb-2 pl-5 text-right font-normal">no model: root cause</th>
+                      <th className="pb-2 pl-5 text-right font-normal">root cause exact</th>
+                      <th className="pb-2 pl-5 text-right font-normal">fix validated</th>
+                      <th className="pb-2 pl-5 text-right font-normal">correct fix</th>
+                      <th className="pb-2 pl-5 text-right font-normal">median cost</th>
+                    </tr>
+                  </thead>
+                  <tbody className="tabular-nums">
+                    {reals.map((b) => (
+                      <tr key={b.id} className="border-t border-line">
+                        <td className="py-2 pr-3">
+                          <a className="text-t1 underline underline-offset-2" href={b.issue}>
+                            {b.issue.replace("https://github.com/", "").replace("/issues/", "#")}
+                          </a>
+                          <div className="text-[12px] text-t3">{b.title.replace(/\s*\([^()]*#\d+\)\s*$/, "")}</div>
+                          <div className="mt-0.5 text-[13px] text-t2 sm:hidden">
+                            correct fix {b.hidden}/{b.runs}
+                          </div>
+                        </td>
+                        <td className="py-2 text-right text-t3">{b.control === "exact" ? "exact" : b.control === "directional" ? "close" : (b.control ?? "–")}</td>
+                        <td className="py-2 text-right text-t2">
+                          {b.rcaExact}/{b.runs}
+                        </td>
+                        <td className="py-2 text-right text-t2">
+                          {b.validated}/{b.runs}
+                        </td>
+                        <td className="py-2 text-right text-t2">
+                          {b.hidden}/{b.runs}
+                        </td>
+                        <td className="py-2 text-right text-t3">${b.medianUsd.toFixed(3)}</td>
+                      </tr>
+                    ))}
+                    <tr className="border-t border-line-strong font-medium text-t1">
+                      <td className="py-2">all {reals.length}</td>
+                      <td className="py-2 text-right">{real.controlExact}/{reals.length} exact</td>
+                      <td className="py-2 text-right">{real.exact.k}/{real.exact.n}</td>
+                      <td className="py-2 text-right">{real.wrong.n}/{real.runs}</td>
+                      <td className="py-2 text-right">{real.correct.k}/{real.correct.n}</td>
+                      <td />
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-4 max-w-[80ch] text-[13.5px] leading-[1.55] text-t3">
+                &ldquo;No model&rdquo; is a control that blames the first function the report calls. It found the exact
+                function in {real.controlExact} of {reals.length} and the right file or module in {real.controlNear} of{" "}
+                {reals.length}, so these reports point close to the defect by themselves. {reals.length} bugs are too few
+                to tell how it does on other projects.
+              </p>
+            </div>
+          )}
+
+          <h3 className="fx mt-20 font-display text-[28px] font-medium tracking-[-0.025em] text-t1">Our own bug catalog</h3>
+          <p className="fx mt-3 max-w-[72ch] text-[16px] leading-[1.6] text-t3">
+            {data.catalog.total} bugs we wrote into a small ride-hailing app: {data.catalog.code} need a code fix, and{" "}
+            {data.catalog.notOurs} should be routed elsewhere. We wrote both the bugs and the agent, so read this as a map of
+            strengths and gaps. The agent never sees the answer key.
+            {data.catalog.evaluated < data.catalog.total &&
+              ` ${data.catalog.evaluated} have been run; the ${data.catalog.total - data.catalog.evaluated} added since have not.`}
+          </p>
+          <div className="mt-6">
             <Results data={data} />
           </div>
           <div className="mt-2 grid gap-2 md:grid-cols-2">
             <Box className="fx p-6">
               <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-good">✓ What works</div>
               <ul className="mt-4 space-y-3 text-[14.5px] leading-[1.55] text-t2">
-                <li>Crash-data bugs — locale and currency edge cases, a nil-map panic, a removed await, a battery-draining poller: ten code bugs pass every lane in all three seeds.</li>
+                <li>Crash-data bugs — locale and currency edge cases, a nil-map panic, a removed await, a battery-draining poller. {data.headline.solid} of the {data.headline.bugs.filter((b) => b.ours).length} code bugs passed every check in every run.</li>
                 <li>Following a rider&apos;s report into the backend and moving the fix to the service that holds the defect — none of those bugs had the right root cause before the hand-off.</li>
-                <li>Saying &ldquo;not our bug&rdquo; — a WebView crash, a vendored SDK, a misconfigured flag, intended behaviour — and routing it instead of patching, for about a cent a run.</li>
+                <li>Routing what isn&apos;t ours, after a later round of fixes. A WebView crash and a vendored SDK are now named and routed in all three re-runs, a misconfigured flag in two of three, for about a cent each.</li>
               </ul>
             </Box>
             <Box stripes className="fx p-6" >
@@ -291,19 +348,19 @@ export default function Home() {
               <ul className="mt-4 space-y-3 text-[14.5px] leading-[1.55] text-t2">
                 <li>Stopping where the symptom surfaced: a CORS change and a payments panic are blamed on the client and the gateway.</li>
                 <li>Fixes narrower than the regression: they pass the agent&apos;s own test but not the hidden one.</li>
-                <li>An active incident still loses to suspicious code, and seeds disagree on ten bugs: one run of a bug proves little.</li>
+                <li>An active incident still loses to suspicious code, and runs of the same bug disagree on {data.headline.split} of {data.headline.bugs.length}, so one run proves little.</li>
               </ul>
             </Box>
           </div>
           {replay.length > 0 && (
             <div id="clef" className="fx mt-2 cbox p-6">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-t3">Does Clef help? Not measured yet</div>
+                <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-t3">Does Clef help? We don&apos;t know yet</div>
                 <div className="font-mono text-[11px] text-t4">decision replay · accuracy against the catalog</div>
               </div>
               <p className="mt-3 max-w-[80ch] text-[14.5px] leading-[1.55] text-t2">
                 The design bets that small calibrated decision models beat an LLM making the same calls.{" "}
-                <b className="font-medium text-t1">That bet is untested: no recorded decision was answered by Clef.</b> Clef
+                <b className="font-medium text-t1">That bet is untested: Clef answered none of the recorded decisions.</b> It
                 failed on every call (most likely a refused token) and the circuit breaker quietly handed each one to the LLM
                 decider, so the run went on. Every one of the 889 labelled decisions in the ledger names the LLM&apos;s model, and
                 in the replay the same request cost the same on Clef and Clef-flash, where Workers AI&apos;s prices differ by
@@ -372,70 +429,9 @@ export default function Home() {
               )}
             </div>
           )}
-          {reals.length > 0 && (
-            <div id="real" className="fx mt-2 cbox p-6">
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-t3">
-                  Real open-source bugs · {reals.length} {reals.length === 1 ? "case" : "cases"}
-                </div>
-                <div className="font-mono text-[11px] text-t4">
-                  {reals[0].runs} runs each · {reals[0].decider}
-                </div>
-              </div>
-              <p className="mt-3 max-w-[80ch] text-[14.5px] leading-[1.55] text-t2">
-                Beyond the synthetic catalog: public issues from small Python libraries, each run on the code it was filed
-                against — history cut at that commit, so the upstream fix cannot be found — and scored against the
-                fix&apos;s location and its own regression test. Where a report named its own cause, that part was
-                withheld.
-              </p>
-              <div className="mt-5 overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-[13px]">
-                  <thead>
-                    <tr className="font-mono text-[11px] text-t3">
-                      <th className="pb-2 font-normal">issue</th>
-                      <th className="pb-2 text-right font-normal">root cause exact</th>
-                      <th className="pb-2 text-right font-normal">fix validated</th>
-                      <th className="pb-2 text-right font-normal">upstream test passes</th>
-                      <th className="pb-2 text-right font-normal">median cost</th>
-                    </tr>
-                  </thead>
-                  <tbody className="tabular-nums">
-                    {reals.map((b) => (
-                      <tr key={b.id} className="border-t border-line">
-                        <td className="py-2 pr-3">
-                          <a className="text-t1 underline underline-offset-2" href={b.issue}>
-                            {b.issue.replace("https://github.com/", "").replace("/issues/", "#")}
-                          </a>
-                          <div className="text-[12px] text-t3">{b.title.replace(/\s*\([^()]*#\d+\)\s*$/, "")}</div>
-                        </td>
-                        <td className="py-2 text-right text-t2">
-                          {b.rcaExact}/{b.runs}
-                        </td>
-                        <td className="py-2 text-right text-t2">
-                          {b.validated}/{b.runs}
-                        </td>
-                        <td className="py-2 text-right text-t2">
-                          {b.hidden}/{b.hiddenRan}
-                        </td>
-                        <td className="py-2 text-right text-t3">${b.medianUsd.toFixed(3)}</td>
-                      </tr>
-                    ))}
-                    <tr className="border-t border-line-strong font-medium text-t1">
-                      <td className="py-2">all {reals.length}</td>
-                      <td className="py-2 text-right">
-                        {reals.reduce((n, b) => n + b.rcaExact, 0)}/{reals.reduce((n, b) => n + b.runs, 0)}
-                      </td>
-                      <td className="py-2 text-right">
-                        {reals.reduce((n, b) => n + b.validated, 0)}/{reals.reduce((n, b) => n + b.runs, 0)}
-                      </td>
-                      <td className="py-2 text-right">
-                        {reals.reduce((n, b) => n + b.hidden, 0)}/{reals.reduce((n, b) => n + b.hiddenRan, 0)}
-                      </td>
-                      <td />
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
+          {(bis.length > 0 || fw) && (
+            <div id="after-the-fix" className="fx mt-2 cbox p-6">
+              <h3 className="font-display text-[24px] font-medium tracking-[-0.02em] text-t1">What we tried on the real bugs</h3>
               {bis.length > 0 && (
                 <div className="mt-8">
                   <div className="font-mono text-[11px] uppercase tracking-[0.04em] text-t3">
@@ -649,7 +645,7 @@ export default function Home() {
           </H2>
           <div className="mt-12 cbox">
             <div className="grid gap-px bg-line md:grid-cols-3">
-              <Col i={0} title="Self-host it" items={[["make up — app, telemetry, sources", null], ["mock mode, no keys needed", null], ["The GitHub App on your repos", doc("docs/github-app.md")]]} />
+              <Col i={0} title="Self-host it" items={[["MIT licensed, runs on your machine", null], ["Tests and report need no keys", null], ["The GitHub App on your repos", doc("docs/github-app.md")]]} />
               <Col i={1} title="Read the process" items={[["Lessons learned", doc("docs/LESSONS.md")], ["Architecture", doc("docs/ARCHITECTURE.md")], ["Decision records", `${GH}/tree/main/docs/adr`]]} />
               <Col i={2} title="Check the numbers" items={[["Latest report", report], ["Roadmap", doc("docs/ROADMAP.md")], ["Progress log", doc("docs/PROGRESS.md")]]} />
             </div>
@@ -663,11 +659,11 @@ export default function Home() {
             <div>
               <div className="fx font-mono text-[11px] uppercase tracking-[0.06em] text-[#9a988f]">Get started</div>
               <h2 className="fx mt-4 font-display text-[40px] font-medium leading-[1] tracking-[-0.03em] sm:text-[56px]" style={v(1)}>
-                <span className="text-mark">Try it</span> in a few minutes.
+                <span className="text-mark">Check it</span> yourself.
               </h2>
               <p className="fx mt-5 max-w-[42ch] text-[16px] leading-[1.6] text-[#bdbbb2]" style={v(2)}>
-                The keyless demo runs the whole pipeline with a scripted model and mocked integrations — no API keys, no
-                accounts.
+                Anyone can clone it, run every test and rebuild the results from the saved runs, with no keys and no
+                Docker. The live demo needs our private services repository, so it isn&apos;t public yet.
               </p>
               <div className="fx mt-8 flex flex-wrap gap-2" style={v(3)}>
                 <a href={GH} className="inline-flex h-9 items-center gap-2 border border-mark bg-mark px-4 text-[13px] font-medium text-t1 transition-transform hover:-translate-y-px">
@@ -800,7 +796,7 @@ function ArmCompare({ arms, report }: { arms: ContextArm[]; report: string }) {
 const STACK: [string, string][] = [
   ["Vitals", "crash analytics"],
   ["BugDrop", "bug reports"],
-  ["Clef", "decisions"],
+  ["Clef", "decisions (untested)"],
   ["LangGraph", "fixed plan"],
   ["MCP", "evidence"],
   ["OpenTelemetry", "telemetry"],
@@ -816,20 +812,20 @@ const STACK: [string, string][] = [
 
 const TERMINAL: [string, string][] = [
   [`git clone --recurse-submodules ${GH}`, ""],
-  ["make bootstrap && make up && make flags", ""],
-  ["make demo-push-crash", "keyless: scripted LLM, mocks"],
-  ["make dashboard", "http://localhost:3000"],
+  ["cd DebugAssist && make bootstrap", ""],
+  ["make check", "lint, types and every test"],
+  ["uv run debugassist eval report", "rebuild the results"],
 ];
 
 const FAQ: [string, string][] = [
   ["What is DebugAssist?", "An open-source pipeline that does what an on-call engineer does when something breaks: it notices the crash or the rider's report, triages it, finds the root cause with evidence, proposes a mitigation, writes a test that fails on the shipped release, fixes the code, proves the fix and opens a pull request — or says it isn't our bug and routes it."],
-  ["Does an LLM decide what happens next?", "No. The plan is a fixed graph in code. LLM agents reason and write code inside steps; every judgement call is a Clef decision with a probability, mapped to act, escalate or a safe default by policy; deterministic code performs every write."],
+  ["Does an LLM decide what happens next?", "No. The plan is a fixed graph in code. LLM agents reason and write code inside steps; every judgement call goes to a decider that answers with a probability, mapped to act, escalate or a safe default by policy; deterministic code performs every write."],
   ["Can it change production on its own?", "No. Writes go through a policy gate and an audit log. It pushes only to debugassist/* bot branches — of the demo repositories, and of repositories the GitHub App is installed on — opens pull requests as drafts there, never touches the default branch, release branches or tags, needs approval for flag rollbacks, and is dry-run for anything the policy does not list."],
   ["Can I run it on my own repository?", "Yes, through the GitHub App: install it on the repository, add a .DebugAssist/pipeline.yaml saying how to install and test it, and label an issue debugassist. It checks out the default branch, investigates in a network-less sandbox, comments the root cause on the issue and, when a fix validates, opens a draft pull request. It is built and tested against a fake GitHub API and a mock; it has not yet run on a live repository."],
   ["How does it know which commit broke something?", "The root-cause step names a suspect by reading history. With the bisect proof on, the validated reproduction test is also run back through earlier releases until it passes, then git bisect finds the first commit where it fails — a result anyone can re-run. On python-semver#484 it found the change the reporter blamed, where the reading had named a later one."],
-  ["How are the results measured?", "Each catalog bug is injected as a natural-looking commit, triggered by simulated riders, and discovered by the crash and bug-report sources. The agent's root cause is scored against an answer key it never sees, and hidden tests run on its fix. Every number on this page is read from the generated reports when the site is built."],
+  ["How are the results measured?", "Each catalog bug is injected as a natural-looking commit, triggered by simulated riders, and discovered by the crash and bug-report sources. The agent's root cause is scored against an answer key it never sees, and hidden tests run on its fix. A fix counts as correct only if those pass, and a run that gives up counts as a miss. Every number on this page is read from the generated reports when the site is built."],
   ["Would a plain agent do as well?", "That is what the baseline arm is for: one tool-using agent on the same issue, the same release worktree and the same evidence and code tools, with the root cause's and the fix's limits combined — and none of the plan: no evidence bundle, decisions, reproduction contract or validation. It is graded by the same scorer and hidden tests. It is built and tested offline; it has not been run on the catalog yet, so there is no comparison to show."],
-  ["Which models does it use?", "Any OpenAI-compatible API. The evaluation on this page ran on openai/gpt-6-luna through OpenRouter. Decisions are built for Cloudflare Clef, but in the evaluation every Clef call fell back to the LLM decider."],
+  ["Which models does it use?", "Any OpenAI-compatible API. The evaluation on this page ran on openai/gpt-6-luna through OpenRouter. The decision templates are built for Cloudflare Clef, but Clef has not answered one in our evaluation: every call failed and the LLM answered instead."],
   ["Is it affiliated with Uber, Cloudflare or anyone named here?", "No. It is an independent project inspired by a public talk on MCP-powered crash investigation. Vitals and BugDrop are its own stand-ins for crash analytics and in-app bug reports."],
 ];
 

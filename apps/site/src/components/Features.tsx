@@ -60,8 +60,8 @@ const FEATURES: { title: string; body: string; art: ReactNode }[] = [
     ),
   },
   {
-    title: "Clef decides, on the record",
-    body: "Priority, category, rollback, test tier, retry, ship: decision templates on Cloudflare Clef, mapped by policy to act, escalate or a safe default.",
+    title: "Decisions, on the record",
+    body: "Priority, category, rollback, test tier, retry, ship: each call is a typed template, answered by Clef, your LLM or rules. Policy turns the answer into act, escalate or a safe default. Our results used the LLM.",
     art: (
       <div className="space-y-3">
         <div className={slab}>D11 · roll back the flag?</div>
@@ -91,7 +91,7 @@ const FEATURES: { title: string; body: string; art: ReactNode }[] = [
   },
   {
     title: "Every run, live",
-    body: "A dashboard draws each run as its fixed graph, with every model call, tool call and Clef decision, and their cost and latency.",
+    body: "A dashboard draws each run as its fixed graph, with every model call, tool call and decision, and their cost and latency.",
     art: (
       <div className="flex flex-wrap items-center gap-2">
         {["ingest", "triage", "rca", "fix", "validate"].map((s, i) => (
