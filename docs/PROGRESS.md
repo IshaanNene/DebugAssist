@@ -1011,3 +1011,13 @@ The four stacked plates on the home page are replaced by two connected drawings,
 - **Core stack** (`CoreStack.tsx`): plan, decisions, agents, proof, policy gate and sandbox as an exploded stack,
   each wired to its explanation. The decisions entry says that the LLM fallback answered every call so far.
 - `iso.tsx` is the shared drawing kit. Server, tool and template counts still come from `facts()` at build time.
+
+**Follow-up: pipeline, principle, bring your own (2026-12-25)**
+
+- **Pipeline** (`Loop.tsx`): redrawn with the same kit, one row per phase and one route through the twelve steps.
+  Colour tiles say who does each step (code, LLM agents, decisions). The scroll-through and phase list are kept.
+- **Principle** (`Actors.tsx`): replaces the large scroll-lit statement with three actors and what each may do.
+- **Bring your own** (`Bring.tsx`): replaces the stack pills. Six modules (LLM, decider, repository, telemetry,
+  tickets and chat, run traces); choosing one swaps it on the board and rewrites the settings to copy. Only options
+  the code supports are selectable. The GitHub App option says it has not run on a live repository; Ollama, vLLM
+  and LiteLLM are named as roadmap, not built.

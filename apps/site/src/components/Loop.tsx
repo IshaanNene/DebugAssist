@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { DISPLAY, FlatIcon, INK, Lane, Packet, Slab, flatX, iso, pts, roundRect, type IconName, type Pt, type Tone } from "./iso";
 
 type Kind = "code" | "llm" | "clef";
 
 interface Step {
   name: string;
+  icon: IconName;
   kind: Kind[]; // what does the work: the first is the main actor
   d?: string; // the Clef decisions taken in this step
 }
@@ -29,9 +31,9 @@ const PHASES: Phase[] = [
     kind: ["code", "clef"],
     what: "A crash from Vitals or a rider's report from BugDrop comes in. Owner from CODEOWNERS, priority and severity, dedup against open issues, a ticket and a page.",
     parts: [
-      { name: "Ingest", kind: ["code"] },
-      { name: "Triage", kind: ["clef"], d: "D01" },
-      { name: "Dedup", kind: ["clef"], d: "D02" },
+      { name: "Ingest", icon: "inbox", kind: ["code"] },
+      { name: "Triage", icon: "sort", kind: ["clef"], d: "D01" },
+      { name: "Dedup", icon: "copy", kind: ["clef"], d: "D02" },
     ],
   },
   {
@@ -41,9 +43,9 @@ const PHASES: Phase[] = [
     kind: ["code", "llm", "clef"],
     what: "A deterministic evidence bundle from eleven MCP servers; an agent and its subagents explain the defect, every claim checked against its evidence; a flag rollback is proposed when the numbers say so.",
     parts: [
-      { name: "Context", kind: ["code", "clef"], d: "D03 D04" },
-      { name: "Root cause", kind: ["llm", "clef"], d: "D05–D10" },
-      { name: "Mitigate", kind: ["clef"], d: "D11" },
+      { name: "Context", icon: "search", kind: ["code", "clef"], d: "D03 D04" },
+      { name: "Root cause", icon: "target", kind: ["llm", "clef"], d: "D05–D10" },
+      { name: "Mitigate", icon: "flag", kind: ["clef"], d: "D11" },
     ],
   },
   {
@@ -53,9 +55,9 @@ const PHASES: Phase[] = [
     kind: ["llm", "clef"],
     what: "A test that fails on the shipped release, the smallest fix that makes it pass, then proof: fails before, passes after, suite and CI green — or another attempt.",
     parts: [
-      { name: "Reproduce", kind: ["llm"] },
-      { name: "Fix", kind: ["llm", "clef"], d: "D12 D13" },
-      { name: "Validate", kind: ["code", "clef"], d: "D14 D15" },
+      { name: "Reproduce", icon: "flask", kind: ["llm"] },
+      { name: "Fix", icon: "wrench", kind: ["llm", "clef"], d: "D12 D13" },
+      { name: "Validate", icon: "check", kind: ["code", "clef"], d: "D14 D15" },
     ],
   },
   {
@@ -65,187 +67,104 @@ const PHASES: Phase[] = [
     kind: ["code", "clef"],
     what: "A pull request or a draft, decided by the evidence, linked from the ticket. After the deploy, watch the crash rate and resolve or reopen.",
     parts: [
-      { name: "Ship gate", kind: ["clef"], d: "D16" },
-      { name: "Pull request", kind: ["code"] },
-      { name: "Watch", kind: ["code", "clef"], d: "D17" },
+      { name: "Ship gate", icon: "shield", kind: ["clef"], d: "D16" },
+      { name: "Pull request", icon: "pr", kind: ["code"] },
+      { name: "Watch", icon: "eye", kind: ["code", "clef"], d: "D17" },
     ],
   },
 ];
 
 const KIND: Record<Kind, { label: string; color: string }> = {
-  code: { label: "deterministic code", color: "#cfcfc9" },
+  code: { label: "code", color: "#cfcfc9" },
   llm: { label: "LLM agents", color: "#8b7cf0" },
-  clef: { label: "Clef decisions", color: "#e0901b" },
+  clef: { label: "decisions", color: "#e0901b" },
 };
 
-// Isometric projection: x runs down-right (towards the viewer), y runs up-right, z is height.
-const C = Math.cos(Math.PI / 6);
-const S = Math.sin(Math.PI / 6);
-const iso = (x: number, y: number, z = 0): [number, number] => [(x + y) * C, (x - y) * S - z];
-const P = (...p: [number, number][]) => p.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(" ");
-/** Text lying on a horizontal face at height z, reading along +y. */
-const flat = (x: number, y: number, z: number) => {
-  const [tx, ty] = iso(x, y, z);
-  return `matrix(${C} ${-S} ${C} ${S} ${tx.toFixed(1)} ${ty.toFixed(1)})`;
+// ── the drawing: one row per phase, its three steps along the row, one route through all twelve ──
+const SIZE = 80;
+const H = 20;
+const LIFT = 12;
+const RISE = 16; // how much higher the current phase floats
+const PX = 134; // row to row
+const PY = 166; // step to step
+const X0 = 34;
+const Y0 = 96;
+const LX = X0 * 2 + 3 * PX + SIZE + 14;
+const LY = Y0 + 2 * PY + SIZE + 56;
+const FRONT = 46; // the route turns here, in front of the first step …
+const BACK = Y0 + 2 * PY + SIZE + 34; // … and here, behind the last
+const VIEW = { x: -14, y: -(LY / 2) - 14, w: (LX + LY) * 0.866 + 28, h: (LX + LY) / 2 + 34 };
+const lane = (i: number) => X0 + i * PX + SIZE / 2;
+
+/** From the last step of a row, round the back and down the gap, to the first step of the next. */
+const turn = (i: number): Pt[] => {
+  const gap = X0 + i * PX + SIZE + 11;
+  return [iso(lane(i), BACK - 30), iso(lane(i), BACK), iso(gap, BACK), iso(gap, FRONT), iso(lane(i + 1), FRONT), iso(lane(i + 1), Y0 - 27)];
 };
-/** Text lying on a horizontal face at height z, reading along +x (towards the viewer). */
-const flatX = (x: number, y: number, z: number) => {
-  const [tx, ty] = iso(x, y, z);
-  return `matrix(${C} ${S} ${-C} ${S} ${tx.toFixed(1)} ${ty.toFixed(1)})`;
-};
-
-const INK = "#2f2e2a";
-const FONT = "var(--font-geist-mono), ui-monospace, monospace";
-
-// four phase blocks on one track; the current phase opens into its three steps
-const W = 128; // along x
-const SD = 44; // one step's slice along y
-const SG = 7; // gap between slices
-const D = 3 * SD + 2 * SG; // a phase along y
-const GAP = 30;
-const STEP = D + GAP;
-const H_ON = 58;
-const H_OFF = 38;
-const LANE = 40; // track strip in front of the blocks
-const TH = 10;
-
-type Tone = "on" | "done" | "next";
-const TONE: Record<Tone, { ink: string; top: string; side: string; front: string; text: string }> = {
-  on: { ink: INK, top: "#ffffff", side: "#e9e9e3", front: "#dcdcd6", text: INK },
-  done: { ink: "#6f6d66", top: "#fcfcf9", side: "#ecece6", front: "#e2e2dc", text: "#55544e" },
-  next: { ink: "#a9a79e", top: "#fbfbf9", side: "#f0f0ec", front: "#e8e8e3", text: "#97958c" },
-};
-
-function Block({ x, y, w, d, h, tone }: { x: number; y: number; w: number; d: number; h: number; tone: Tone }) {
-  const t = TONE[tone];
-  const top = [iso(x, y, h), iso(x, y + d, h), iso(x + w, y + d, h), iso(x + w, y, h)];
-  const front = [iso(x + w, y, h), iso(x + w, y + d, h), iso(x + w, y + d, 0), iso(x + w, y, 0)];
-  const side = [iso(x, y, h), iso(x + w, y, h), iso(x + w, y, 0), iso(x, y, 0)];
-  return (
-    <g strokeLinejoin="round" stroke={t.ink}>
-      <polygon points={P(...side)} fill={t.side} strokeWidth={1} />
-      <polygon points={P(...front)} fill={t.front} strokeWidth={1} />
-      <polygon points={P(...top)} fill={t.top} strokeWidth={1.15} />
-    </g>
-  );
-}
-
-/** A small square lying on a top face: the colour of what does the work. */
-function Tile({ x, y, z, kind, faded }: { x: number; y: number; z: number; kind: Kind; faded?: boolean }) {
-  const s = 10;
-  return (
-    <polygon
-      points={P(iso(x, y, z), iso(x, y + s, z), iso(x + s, y + s, z), iso(x + s, y, z))}
-      fill={KIND[kind].color}
-      fillOpacity={faded ? 0.7 : 1}
-      stroke={INK}
-      strokeOpacity={faded ? 0.5 : 0.85}
-      strokeWidth={0.9}
-    />
-  );
-}
 
 function Diagram({ active, onSelect }: { active: number; onSelect: (i: number) => void }) {
-  const n = PHASES.length;
-  const len = n * STEP - GAP;
-  const t0x = -20;
-  const t1x = W + LANE;
-  const t0y = -40;
-  const t1y = len + 40;
-  const trackTop = [iso(t0x, t0y), iso(t0x, t1y), iso(t1x, t1y), iso(t1x, t0y)];
-  const trackFront = [iso(t1x, t0y), iso(t1x, t1y), iso(t1x, t1y, -TH), iso(t1x, t0y, -TH)];
-  const trackEnd = [iso(t0x, t0y), iso(t1x, t0y), iso(t1x, t0y, -TH), iso(t0x, t0y, -TH)];
-
-  // a fixed frame for every phase, so the view never jumps
-  const ext = [...trackTop, iso(t1x, t0y, -TH), iso(t1x, t1y, -TH), iso(0, 0, H_ON + 14), iso(0, len, H_ON + 14), iso(t1x + 40, t0y - 80), iso(t1x + 40, t1y + 86)];
-  const pad = 22;
-  const minX = Math.min(...ext.map((p) => p[0])) - pad;
-  const maxX = Math.max(...ext.map((p) => p[0])) + pad;
-  const minY = Math.min(...ext.map((p) => p[1])) - pad;
-  const maxY = Math.max(...ext.map((p) => p[1])) + pad;
-
-  const order = PHASES.map((_, i) => i).sort((a, b) => b - a); // larger y is further back
-  const tone = (i: number): Tone => (i === active ? "on" : i < active ? "done" : "next");
+  const grid: Pt[][] = [];
+  for (let x = 32; x < LX; x += 32) grid.push([iso(x, 0), iso(x, LY)]);
+  for (let y = 32; y < LY; y += 32) grid.push([iso(0, y), iso(LX, y)]);
+  const tone = (i: number): Tone => (i === active ? "mark" : i < active ? "ink" : "paper");
+  const last = PHASES.length - 1;
 
   return (
     <svg
-      viewBox={`${minX.toFixed(0)} ${minY.toFixed(0)} ${(maxX - minX).toFixed(0)} ${(maxY - minY).toFixed(0)}`}
-      className="block h-auto max-h-[64vh] w-full select-none"
+      viewBox={`${VIEW.x} ${VIEW.y.toFixed(0)} ${VIEW.w.toFixed(0)} ${VIEW.h.toFixed(0)}`}
+      className="block h-auto max-h-[70vh] w-full select-none overflow-visible"
       role="img"
-      aria-label={`The DebugAssist pipeline in four phases: ${PHASES.map((p) => p.name).join(", ")}. Showing ${PHASES[active].name}: ${PHASES[active].parts.map((s) => s.name).join(", ")}.`}
+      aria-label={`The DebugAssist pipeline in four phases: ${PHASES.map((p) => p.name).join(", ")}. Showing ${PHASES[active].name}: ${PHASES[active].parts.map((p) => p.name).join(", ")}.`}
     >
-      {/* track */}
-      <polygon points={P(...trackEnd)} fill="#dde05f" stroke={INK} strokeWidth={1} />
-      <polygon points={P(...trackFront)} fill="#e9ec6c" stroke={INK} strokeWidth={1} />
-      <polygon points={P(...trackTop)} fill="#f7f985" stroke={INK} strokeWidth={1.1} />
-      <polyline
-        className="flow"
-        points={P(iso(W + 10, t0y + 10), iso(W + 10, t1y - 10))}
-        fill="none"
-        stroke={INK}
-        strokeOpacity={0.35}
-        strokeWidth={1}
-        strokeDasharray="4 10"
-      />
-      <text transform={flat(t1x + 24, t0y - 74, 0)} fontFamily={FONT} fontSize={12} fill="#55544e">
-        signal in →
-      </text>
-      <text transform={flat(t1x + 24, t1y - 2, 0)} fontFamily={FONT} fontSize={12} fill="#55544e">
-        → proof out
-      </text>
+      <polygon points={roundRect(0, 0, LX, LY, 14)} fill="#fafaf8" />
+      <g stroke="#d5d5ce" strokeWidth={0.8} opacity={0.45}>
+        {grid.map((l, i) => (
+          <polyline key={i} points={pts(l)} />
+        ))}
+      </g>
+      <polygon points={roundRect(0, 0, LX, LY, 14)} fill="none" stroke="#a7a7a0" strokeWidth={1.1} />
 
-      {order.map((i) => {
-        const ph = PHASES[i];
+      {/* the route between rows: solid once travelled */}
+      {PHASES.slice(0, last).map((p, i) => {
+        const done = i < active;
+        return <polyline key={p.name} points={pts(turn(i))} fill="none" stroke={done ? INK : "#a7a7a0"} strokeWidth={done ? 1.6 : 1.3} strokeDasharray={done ? undefined : "5 5"} strokeLinejoin="round" />;
+      })}
+      <Lane x={lane(0)} from={FRONT} to={Y0 - 27} />
+      <Lane x={lane(last)} from={BACK - 34} to={LY + 22} />
+
+      {PHASES.map((ph, i) => {
         const on = i === active;
-        const t = tone(i);
-        const y0 = i * STEP;
+        const x = X0 + i * PX;
+        const title = `${i + 1} ${ph.name}`;
         return (
           <g key={ph.name} onClick={() => onSelect(i)} className="cursor-pointer">
-            {/* the open phase's top holds its steps, so its name goes on the lane in front */}
-            {on && (
-              <text transform={flat(W + 26, y0 + 4, 0)} fontFamily={FONT} fontSize={13.5} fontWeight={600} fill={INK}>
-                {String(i + 1).padStart(2, "0")} {ph.name}
-                <tspan fontWeight={400} fontSize={10.5} fill="#6f6d66" dx={8}>
-                  {ph.decisions}
-                </tspan>
+            <g className="max-sm:hidden">
+              {on && <polygon points={roundRect(x - 9, 10, 32 + ph.name.length * 9.6, 26, 5)} fill="#fbff7a" />}
+              <text transform={flatX(x, 17)} fontFamily={DISPLAY} fontSize={18.5} fontWeight={600} letterSpacing="-0.02em" fill={on ? INK : i < active ? "#55544e" : "#8a887f"}>
+                {title}
               </text>
-            )}
-
-            {on ? (
-              // the current phase, opened into its steps: back to front, each rising in after the last
-              <g key={`open-${active}`}>
-                {[2, 1, 0].map((j) => {
-                  const st = ph.parts[j];
-                  const y = y0 + j * (SD + SG);
-                  return (
-                    <g key={st.name} className="drop" style={{ animationDelay: `${(2 - j) * 80}ms` }}>
-                      <Block x={0} y={y} w={W} d={SD} h={H_ON} tone="on" />
-                      {st.kind.map((k, q) => (
-                        <Tile key={k} x={12 + q * 13} y={y + 17} z={H_ON} kind={k} />
-                      ))}
-                      <text transform={flatX(st.kind.length > 1 ? 42 : 29, y + 20, H_ON)} fontFamily={FONT} fontSize={12.5} fill={INK}>
-                        {st.name}
-                      </text>
-                      {st.d && (
-                        <text transform={flatX(st.kind.length > 1 ? 42 : 29, y + 8, H_ON)} fontFamily={FONT} fontSize={9.5} fill="#8a887f">
-                          {st.d}
-                        </text>
-                      )}
-                    </g>
-                  );
-                })}
-              </g>
-            ) : (
-              <g>
-                <Block x={0} y={y0} w={W} d={D} h={H_OFF} tone={t} />
-                {ph.kind.map((k, q) => (
-                  <Tile key={k} x={14} y={y0 + 14 + q * 14} z={H_OFF} kind={k} faded={t === "next"} />
-                ))}
-                <text transform={flat(44, y0 + 14, H_OFF)} fontFamily={FONT} fontSize={15} fill={TONE[t].text} dy={6}>
-                  {ph.name}
-                </text>
-              </g>
-            )}
+            </g>
+            {[2, 1, 0].map((j) => {
+              const st = ph.parts[j];
+              const y = Y0 + j * PY;
+              return (
+                <g key={st.name}>
+                  <polygon points={roundRect(x, y, SIZE, SIZE, 13)} fill={INK} opacity={0.08} />
+                  <g style={{ transform: `translateY(${on ? -RISE : 0}px)`, transition: `transform 0.55s var(--ease-out) ${on ? j * 70 : 0}ms` }}>
+                    <Slab x={x} y={y} w={SIZE} d={SIZE} h={H} z={LIFT} tone={tone(i)} />
+                    <FlatIcon name={st.icon} x={x + SIZE / 2} y={y + SIZE / 2} z={LIFT + H} size={30} color={on ? INK : i < active ? "#6b6b66" : "#a7a7a0"} width={on ? 2 : 1.7} />
+                    {st.kind.map((k, q) => (
+                      <polygon key={k} points={roundRect(x + 13 + q * 12, y + 10, 9, 9, 2.5, LIFT + H)} fill={KIND[k].color} stroke={INK} strokeWidth={0.7} opacity={on || i < active ? 1 : 0.6} />
+                    ))}
+                  </g>
+                  <text className="max-sm:hidden" textAnchor="middle" transform={flatX(x + SIZE / 2, y - 17)} fontFamily={DISPLAY} fontSize={16.5} fontWeight={500} letterSpacing="-0.01em" stroke="#fafaf8" strokeWidth={6} strokeLinejoin="round" paintOrder="stroke" fill={on ? INK : i < active ? "#55544e" : "#8a887f"}>
+                    {st.name}
+                  </text>
+                  {j > 0 && <Lane x={lane(i)} from={y - PY + SIZE + 6} to={y - 27} />}
+                  {on && j > 0 && <Packet key={`p${active}`} x={lane(i)} from={y - PY + SIZE - 8} to={y - 4} kind="signal" delay={(j - 1) * 0.9} z={LIFT + RISE + 4} period={6} />}
+                </g>
+              );
+            })}
           </g>
         );
       })}
@@ -318,18 +237,15 @@ export function Loop() {
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
       >
-        <div className="grid w-full gap-6 lg:grid-cols-[1.45fr_1fr] lg:items-center">
-          <div className="cbox overflow-hidden bg-surface">
+        <div className="grid w-full gap-8 lg:mx-[calc((100%-min(1360px,100vw-48px))/2)] lg:w-auto lg:flex-1 lg:grid-cols-[1.75fr_1fr] lg:items-center lg:gap-12">
+          <div className="isomap">
             <Diagram active={active} onSelect={select} />
-            <div className="flex items-center justify-between border-t border-line px-4 py-2 font-mono text-[11px] text-t3">
-              <span>
-                {String(active + 1).padStart(2, "0")} / {String(n).padStart(2, "0")} · {PHASES[active].decisions}
-              </span>
-              <span className="flex gap-3">
+            <div className="mt-3 text-[13px] text-t3">
+              <span className="flex gap-5">
                 {(Object.keys(KIND) as Kind[]).map((k) => (
                   <span key={k} className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2 w-2 rounded-full border border-t2" style={{ background: KIND[k].color }} />
-                    <span className="hidden sm:inline">{KIND[k].label}</span>
+                    <span className="inline-block h-2.5 w-2.5 rounded-[3px] border border-t1/70" style={{ background: KIND[k].color }} />
+                    {KIND[k].label}
                   </span>
                 ))}
               </span>
@@ -370,14 +286,14 @@ export function Loop() {
                       </span>
                       <span className={`font-mono text-[11px] transition-colors ${on ? "text-t3" : "text-t4"}`}>{p.decisions}</span>
                     </span>
-                    <span className={`block font-mono text-[12px] transition-colors ${on ? "text-t3" : "text-t4"}`}>{p.steps}</span>
+                    <span className={`block text-[14px] transition-colors ${on ? "text-t3" : "text-t4"}`}>{p.steps}</span>
                     <span className={`grid transition-[grid-template-rows,opacity] duration-500 ${on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
                       <span className="overflow-hidden">
                         <span className="block pt-2 text-[14.5px] leading-[1.55] text-t2">{p.what}</span>
                         <span className="mt-2.5 flex flex-wrap gap-3">
                           {p.kind.map((k) => (
-                            <span key={k} className="inline-flex items-center gap-1.5 font-mono text-[11px] text-t3">
-                              <span className="inline-block h-2 w-2 rounded-full border border-t2" style={{ background: KIND[k].color }} />
+                            <span key={k} className="inline-flex items-center gap-1.5 text-[13px] text-t3">
+                              <span className="inline-block h-2.5 w-2.5 rounded-[3px] border border-t1/70" style={{ background: KIND[k].color }} />
                               {KIND[k].label}
                             </span>
                           ))}
@@ -389,8 +305,8 @@ export function Loop() {
               );
             })}
             {pinned && (
-              <li aria-hidden className="pl-11 pt-2 font-mono text-[10.5px] uppercase tracking-[0.06em] text-t4">
-                {active < n - 1 ? "scroll to advance ↓" : "end of the loop ↓"}
+              <li aria-hidden className="pl-11 pt-2 text-[13px] text-t3">
+                {active < n - 1 ? "keep scrolling" : "that is the whole plan"}
               </li>
             )}
           </ol>
