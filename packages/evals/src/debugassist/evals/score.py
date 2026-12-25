@@ -198,6 +198,29 @@ def fix_success(row: dict[str, Any]) -> bool:
     return bool(row.get("validated")) and bool(row.get("expects_fix", True))
 
 
+def correct_fix(row: dict[str, Any]) -> bool | None:
+    """The main result: on a bug that needs a code fix, did this run end with one the hidden tests accept?
+
+    Every attempt counts. A run that escalated or made no fix has no hidden-test result and is a miss, not a gap;
+    leaving those runs out (`hidden_tests_pass`) flatters a system that gives up on the hard ones. None only where
+    the question doesn't apply (not our bug) or wasn't answered (a validated fix whose hidden test never ran)."""
+    if not row.get("expects_fix", True):
+        return None
+    if row.get("hidden_tests") is None and row.get("validated"):
+        return None
+    return bool(row.get("hidden_tests"))
+
+
+def wrong_approval(row: dict[str, Any]) -> bool | None:
+    """Of the fixes the pipeline itself validated: was this one wrong? Wrong means the hidden tests fail, or the bug
+    was never ours to fix. None for runs that validated nothing, or whose hidden test never ran."""
+    if not row.get("validated"):
+        return None
+    if not row.get("expects_fix", True):
+        return True
+    return None if row.get("hidden_tests") is None else not row["hidden_tests"]
+
+
 def normalize(row: dict[str, Any], bug: Case) -> dict[str, Any]:
     """Apply the current scorer's row-level rules to a saved row whose run state is gone (rescore)."""
     times = discovery_times(row.get("discovery_to_rca_s"), row.get("discovery_to_end_s"))

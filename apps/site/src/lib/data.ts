@@ -77,8 +77,43 @@ export interface Headline {
   seeds: number;
   current: boolean; // false: the original baseline, run before the later fixes
   bugs: BugAgg[];
-  /** Later arms that re-ran some bugs with as many seeds: those bugs show their latest run. */
-  updated: { arm: string; commit: string; bugs: string[] }[];
+  solid: number; // code bugs that pass every lane in every run
+  split: number; // bugs whose runs disagree on some lane
+}
+
+/** k of n, with the 95% Wilson interval (the same formula as packages/evals stats.py). */
+export interface Rate {
+  k: number;
+  n: number;
+  pct: number;
+  lo: number;
+  hi: number;
+}
+
+export function rate(k: number, n: number): Rate {
+  if (!n) return { k, n, pct: 0, lo: 0, hi: 100 };
+  const z = 1.96;
+  const p = k / n;
+  const mid = (p + (z * z) / (2 * n)) / (1 + (z * z) / n);
+  const half = (z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n))) / (1 + (z * z) / n);
+  return { k, n, pct: Math.round(100 * p), lo: Math.round(100 * Math.max(0, mid - half)), hi: Math.round(100 * Math.min(1, mid + half)) };
+}
+
+/** The two results that matter most, as the report defines them (score.py): correct fixes out of every attempt at a
+ *  bug that needs one (giving up is a miss), and wrong fixes among those the pipeline validated itself (the hidden
+ *  tests fail, or the bug was never ours to fix). */
+export interface FixRates {
+  correct: Rate;
+  wrong: Rate;
+}
+
+function fixRates(rows: Row[], ours: (r: Row) => boolean): FixRates {
+  const attempts = rows.filter(ours);
+  const approved = rows.filter((r) => yes(r.validated));
+  return {
+    correct: rate(attempts.filter((r) => yes(r.hidden_tests)).length, attempts.length),
+    wrong: rate(approved.filter((r) => !ours(r) || !yes(r.hidden_tests)).length, approved.length),
+  };
 }
 
 /** A re-run panel: the same bugs before (the previous whole-catalog run) and after (this arm). */
@@ -88,7 +123,7 @@ export interface ArmPanel {
   beforeLabel: string;
   bugs: { bug: string; before: BugAgg["lanes"]; after: BugAgg["lanes"] }[];
   near: [number, number]; // runs with the root cause right or close, before → after (as rates when seeded)
-  passed: [number, number]; // hidden tests passing
+  passed: [Rate, Rate]; // correct fixes, of every attempt at a code bug
   seeded: boolean;
 }
 
@@ -100,7 +135,8 @@ export interface Results {
   arms: ArmPanel[];
   ablation: Ablation | null;
   ours: Record<string, boolean>;
-  stats: { label: string; value: string; tone: "cyan" | "green" | "violet" | "amber" | "muted" }[];
+  fixes: FixRates;
+  stats: { label: string; value: string; note: string }[];
   costs: RunCosts;
   catalog: { total: number; code: number; notOurs: number; evaluated: number };
 }
@@ -116,7 +152,7 @@ export interface RunCosts {
   min: number;
   max: number;
   p90: number; // nine runs in ten cost this or less
-  perFix: number; // all spend on code bugs, failed runs included, per validated fix
+  perFix: number; // all spend on code bugs, failed runs included, per correct fix
   from: string; // first and last day the runs were made
   to: string;
 }
@@ -171,7 +207,6 @@ function aggregate(rows: Row[], ours: Record<string, boolean>): BugAgg[] {
     .map((bug) => {
       const rs = byBug[bug];
       const ownCode = !!ours[bug];
-      const hid = rs.filter((r) => r.hidden_tests === "True" || r.hidden_tests === "False");
       return {
         bug,
         ours: ownCode,
@@ -183,7 +218,8 @@ function aggregate(rows: Row[], ours: Record<string, boolean>): BugAgg[] {
             n: rs.length,
           },
           validated: ownCode ? { pass: rs.filter((r) => yes(r.validated)).length, n: rs.length } : { pass: 0, n: 0 },
-          hidden_tests: { pass: hid.filter((r) => yes(r.hidden_tests)).length, n: hid.length },
+          // a run that made no fix has no hidden-test result: it counts as a miss
+          hidden_tests: ownCode ? { pass: rs.filter((r) => yes(r.hidden_tests)).length, n: rs.length } : { pass: 0, n: 0 },
         },
       };
     });
@@ -218,44 +254,44 @@ export function results(model = "gpt-6-luna"): Results {
   const seedsOf = (rs: Row[], bug: string) => rs.filter((r) => r.bug === bug).length;
   const headSeeds = Math.max(1, ...aggregate(baseRows, ours).map((b) => b.runs));
 
-  // A later arm that re-ran a bug with as many seeds replaces that bug's cells: the grid shows each bug's latest
-  // full-strength run, and says which code each part ran on. One-seed spot checks never replace three seeds.
+  // The headline is one sweep of one version. A later re-run of some of its bugs, on fixes written from their
+  // failures, gets its own before → after panel and never replaces the sweep's cells.
   // Context-engineering arms measure tokens, decider arms (no-clef-*) are ablations and real-* arms run real
   // open-source bugs (shown on their own), fixwidth-*, repro2-*, callers-* and variants-* are fix-width experiments: none is a re-run of
   // the catalog's fixes.
   const isRerun = (a: string) => !["context-", "no-clef", "real-", "fixwidth-", "repro2-", "callers-", "variants-"].some((p) => a.startsWith(p));
   const later = headArm ? order.slice(order.indexOf(headArm) + 1).filter(isRerun) : [];
+  // each bug's latest full-strength run: only the comparison with the no-clef arm uses it, to match its code
   const latest: Record<string, Row[]> = {};
   for (const r of baseRows) (latest[r.bug] ??= []).push(r);
-  const updated: Headline["updated"] = [];
   for (const a of later) {
-    const bugs = [...new Set(armRows[a].map((r) => r.bug))].filter((b) => seedsOf(armRows[a], b) >= headSeeds).sort();
-    if (!bugs.length) continue;
-    for (const b of bugs) latest[b] = armRows[a].filter((r) => r.bug === b);
-    updated.push({ arm: a, commit: armRows[a][0]?.commit ?? "", bugs });
+    for (const b of new Set(armRows[a].map((r) => r.bug))) {
+      if (seedsOf(armRows[a], b) >= headSeeds) latest[b] = armRows[a].filter((r) => r.bug === b);
+    }
   }
-  const headRows = Object.values(latest).flat();
-  const headEval = headRows.map((r) => r.eval || "").sort().pop() ?? "";
+  const headEval = baseRows.map((r) => r.eval || "").sort().pop() ?? "";
+  const headBugs = aggregate(baseRows, ours);
+  const lanesOf = (b: BugAgg) => Object.values(b.lanes).filter((l) => l.n);
   const headline: Headline = {
     label: headArm ?? "baseline",
     eval: headEval,
     commit: baseRows[0]?.commit ?? "",
     seeds: headSeeds,
     current: !!headArm,
-    bugs: aggregate(headRows, ours),
-    updated,
+    bugs: headBugs,
+    solid: headBugs.filter((b) => b.ours && lanesOf(b).every((l) => l.pass === l.n)).length,
+    split: headBugs.filter((b) => lanesOf(b).some((l) => l.pass > 0 && l.pass < l.n)).length,
   };
 
-  const runs = headRows;
+  const runs = baseRows;
   const n = runs.length;
   const exact = runs.filter((r) => r.rca === "exact").length;
   const near = exact + runs.filter((r) => r.rca === "directional").length;
   const code = runs.filter((r) => ours[r.bug]);
-  const hidden = runs.filter((r) => r.hidden_tests === "True" || r.hidden_tests === "False");
+  const fixes = fixRates(runs, (r) => ours[r.bug]);
   const costs = runs.map((r) => Number(r.usd)).sort((a, b) => a - b);
   const median = costs.length ? costs[Math.floor(costs.length / 2)] : 0;
   const sum = (rs: Row[], k: string) => rs.reduce((t, r) => t + (Number(r[k]) || 0), 0);
-  const fixed = code.filter((r) => yes(r.validated)).length;
   const days = runs.map((r) => stamp(r.eval || "")).filter(Boolean).sort();
   const runCosts: RunCosts = {
     runs: n,
@@ -267,16 +303,15 @@ export function results(model = "gpt-6-luna"): Results {
     min: costs[0] ?? 0,
     max: costs[costs.length - 1] ?? 0,
     p90: costs[Math.max(0, Math.ceil(costs.length * 0.9) - 1)] ?? 0,
-    perFix: fixed ? sum(code, "usd") / fixed : 0,
+    perFix: fixes.correct.k ? sum(code, "usd") / fixes.correct.k : 0,
     from: days[0] ?? "",
     to: days[days.length - 1] ?? "",
   };
-  const frac = (a: number, b: number) => (headline.seeds > 1 ? `${Math.round((100 * a) / (b || 1))}%` : `${a}/${b}`);
+  const stat = (label: string, x: Rate) => ({ label, value: `${x.pct}%`, note: `${x.k} of ${x.n} · range ${x.lo}–${x.hi}%` });
 
   // Re-run panels: arms before the headline compare with the first run; arms after it with the headline run.
   const nearOf = (rs: Row[]) => rs.filter((r) => r.rca === "exact" || r.rca === "directional").length;
-  const passOf = (rs: Row[]) => rs.filter((r) => r.hidden_tests === "True").length;
-  const hid = (rs: Row[]) => rs.filter((r) => r.hidden_tests === "True" || r.hidden_tests === "False");
+  const correctOf = (rs: Row[]) => fixRates(rs, (r) => ours[r.bug]).correct;
   const panel = (name: string): ArmPanel => {
     const isLater = later.includes(name);
     // after the headline, only bugs re-run with as many seeds are compared (one-seed spot checks are in the report)
@@ -286,7 +321,7 @@ export function results(model = "gpt-6-luna"): Results {
     const pick = (rs: Row[]) => rs.filter((r) => bugs.includes(r.bug));
     const b = pick(before);
     const seeded = isLater && headSeeds > 1;
-    const rate = (k: number, of: number) => (seeded ? Math.round((100 * k) / (of || 1)) : k);
+    const share = (k: number, of: number) => (seeded ? Math.round((100 * k) / (of || 1)) : k);
     return {
       name,
       commit: after[0]?.commit ?? "",
@@ -296,8 +331,8 @@ export function results(model = "gpt-6-luna"): Results {
         before: aggregate(before.filter((r) => r.bug === bug), ours)[0]?.lanes ?? EMPTY,
         after: aggregate(after.filter((r) => r.bug === bug), ours)[0].lanes,
       })),
-      near: [rate(nearOf(b), b.length), rate(nearOf(after), after.length)],
-      passed: [rate(passOf(b), hid(b).length), rate(passOf(after), hid(after).length)],
+      near: [share(nearOf(b), b.length), share(nearOf(after), after.length)],
+      passed: [correctOf(b), correctOf(after)],
       seeded,
     };
   };
@@ -310,13 +345,14 @@ export function results(model = "gpt-6-luna"): Results {
     ablation: ablation(order.filter((a) => a.startsWith("no-clef")).pop(), armRows, latest, ours),
     ours,
     costs: runCosts,
+    fixes,
     stats: [
-      { label: "root cause right or close", value: frac(near, n), tone: "cyan" },
-      { label: "root cause exact", value: frac(exact, n), tone: "green" },
-      { label: "category right", value: frac(runs.filter((r) => yes(r.category_ok)).length, n), tone: "violet" },
-      { label: "code bugs: fix validated", value: frac(code.filter((r) => yes(r.validated)).length, code.length), tone: "green" },
-      { label: "hidden tests pass", value: frac(hidden.filter((r) => yes(r.hidden_tests)).length, hidden.length), tone: "amber" },
-      { label: "median cost per run", value: `$${median.toFixed(3)}`, tone: "muted" },
+      stat("correct fix, of every attempt at a code bug", fixes.correct),
+      stat("wrong approvals: fixes it validated that were wrong", fixes.wrong),
+      stat("root cause exact: right file and function", rate(exact, n)),
+      stat("root cause right or close: right file or module", rate(near, n)),
+      stat("category right", rate(runs.filter((r) => yes(r.category_ok)).length, n)),
+      { label: "median cost per run", value: `$${median.toFixed(3)}`, note: `${n} runs · model spend only` },
     ],
     catalog: {
       total,
@@ -482,14 +518,42 @@ export interface RealBug {
   rcaNear: number;
   validated: number;
   hidden: number;
-  hiddenRan: number;
   medianUsd: number;
+  control: string | null; // what the no-model control scored on the same case: exact, directional or wrong
+}
+
+/** The latest no-model control on the real bugs: it blames the first function the report calls that the repository
+ *  defines (`evals/controls/real-*.jsonl`). What it scores is what needs no model. */
+function realControl(): Record<string, string> {
+  const dir = path.join(ROOT, "evals", "controls");
+  const file = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^real-.*\.jsonl$/.test(f)).sort().pop() : undefined;
+  if (!file) return {};
+  const rows = fs.readFileSync(path.join(dir, file), "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l) as { case: string; control_rca: string });
+  return Object.fromEntries(rows.map((r) => [r.case, r.control_rca]));
+}
+
+/** The real bugs together: the page's lead result. */
+export function realTotals(reals: RealBug[]) {
+  const sum = (f: (b: RealBug) => number) => reals.reduce((n, b) => n + f(b), 0);
+  const runs = sum((b) => b.runs);
+  const validated = sum((b) => b.validated);
+  const hidden = sum((b) => b.hidden);
+  return {
+    runs,
+    correct: rate(hidden, runs),
+    wrong: rate(validated - hidden, validated), // no real run passed the hidden test without validating
+    wrongBugs: reals.filter((b) => b.validated > b.hidden).length,
+    exact: rate(sum((b) => b.rcaExact), runs),
+    controlExact: reals.filter((b) => b.control === "exact").length,
+    controlNear: reals.filter((b) => b.control === "exact" || b.control === "directional").length,
+  };
 }
 
 /** Real open-source bugs (groundtruth/real/REAL-*): each case's latest arm, from the latest report. */
 export function realBugs(): RealBug[] {
   const dir = path.join(ROOT, "groundtruth", "real");
   if (!fs.existsSync(dir)) return [];
+  const control = realControl();
   const rows = parseCsv(fs.readFileSync(path.join(REPORTS, latestReport(), "results.csv"), "utf8")).filter(
     (r) => r.bug?.startsWith("REAL-") && r.rca,
   );
@@ -511,8 +575,6 @@ export function realBugs(): RealBug[] {
       const arm = mine.map((r) => r.arm).sort().pop() ?? "";
       const rs = mine.filter((r) => r.arm === arm);
       const costs = rs.map((r) => Number(r.usd)).sort((a, b) => a - b);
-      // every real case is a code bug: a run that made no fix counts as not passing (the denominator is every run)
-      const ran = rs;
       return [
         {
           id,
@@ -525,9 +587,9 @@ export function realBugs(): RealBug[] {
           rcaExact: rs.filter((r) => r.rca === "exact").length,
           rcaNear: rs.filter((r) => r.rca === "exact" || r.rca === "directional").length,
           validated: rs.filter((r) => r.validated === "True").length,
-          hidden: ran.filter((r) => r.hidden_tests === "True").length,
-          hiddenRan: ran.length,
+          hidden: rs.filter((r) => r.hidden_tests === "True").length, // of every run: no fix counts as a miss
           medianUsd: costs.length ? costs[Math.floor(costs.length / 2)] : 0,
+          control: control[id] ?? null,
         },
       ];
     });

@@ -5,10 +5,10 @@ an eval run on the catalog, and a report under `evals/reports/` — no feature s
 Problems already solved are in [LESSONS.md](LESSONS.md). The engineering backlog (security, tests, code health,
 operations) is a separate list of 100 tasks: [ROADMAP-100.md](ROADMAP-100.md).
 
-Baseline to beat (`evals/reports/2026-10-15`, gpt-6-luna, 25 bugs, each bug's latest three-seed run — 17 on
-`d7cf020`, 8 re-run on `becdbde` after the fix round; 75 runs): root cause right or close 80%, exact 65%, category
-right 75%, code-bug fixes validated 81%, hidden tests 80%, median $0.014 per run. (The first one-seed run,
-`evals/reports/2026-10-07`, scored 64% / 48% / 72% / 63% / 47%.)
+Baseline to beat ([`evals/reports/2026-12-25`](../evals/reports/2026-12-25/report.md), gpt-6-luna), counting every
+attempt: **correct fix 11/15 on the five real bugs** and **37/56 (66%) on the catalog** (one sweep, `d7cf020`, 25 bugs,
+three seeds); wrong approvals 3/14 and 15/52; root cause exact 15/15 and 45/74; median $0.016 per catalog run. The first
+one-seed run fixed 7 of 19. Older notes below quote *hidden tests passing*, which left out runs that made no fix.
 
 ## Parked (2026-10-14)
 

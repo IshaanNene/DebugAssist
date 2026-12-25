@@ -168,9 +168,9 @@ def hero() -> str:
             "#C3CCDA",
             500,
         ),
-        pill(66, 176, "Clef decides", "#F38020", 112),
-        pill(188, 176, "LLMs reason and write code", ACCENT, 206),
-        pill(404, 176, "Deterministic code acts", OK, 176),
+        pill(66, 176, "Policy decides", "#F38020", 122),
+        pill(198, 176, "LLMs reason and write code", ACCENT, 206),
+        pill(414, 176, "Deterministic code acts", OK, 176),
         f'<line x1="{xs[0]}" y1="{track_y}" x2="{xs[-1]}" y2="{track_y}" stroke="{LINE}" stroke-width="3"/>',
         f'<line x1="{xs[0]}" y1="{track_y}" x2="{xs[-1]}" y2="{track_y}" stroke="url(#trk)" stroke-width="3" class="flow"/>',
     ]
@@ -188,7 +188,7 @@ def hero() -> str:
     )
     # provider strip
     body.append(text(w - 64, 60, "DECISIONS", 10, MUTE, 700, "end"))
-    label = "Cloudflare Clef on Workers AI"
+    label = "Cloudflare Clef or your LLM"
     body.append(
         logo("cloudflare", w - 64 - len(label) * 7.1 - 38, 72, 28)
         + text(w - 64, 92, label, 13, INK, 600, "end")
@@ -345,8 +345,8 @@ def overview() -> str:
     kx, ky, kw = cx + 30, 140, cw - 60
     b.append(box(kx, ky, kw, 80, CLEF))
     b.append(icon_tile(kx + 16, ky + 18, logo("cloudflare", kx + 22, ky + 26, 32), CLEF))
-    b.append(text(kx + 76, ky + 36, "Clef decides", 16, INK, 700))
-    b.append(text(kx + 76, ky + 58, "calibrated calls at 18 decision points", 12.5, MUTE, 500))
+    b.append(text(kx + 76, ky + 36, "A decider answers", 16, INK, 700))
+    b.append(text(kx + 76, ky + 58, "Clef or your LLM, at 18 decision points", 12.5, MUTE, 500))
     b.append(vline(cx + cw / 2, ky + 80, cy, CLEF))
 
     # llm + tools (below)
@@ -470,7 +470,7 @@ def pipeline() -> str:
     ly = h - 46
     items = [
         (LLM, "LLM agent"),
-        (CLEF, "Clef decision (D01–D18)"),
+        (CLEF, "Decision (D01–D18)"),
         (PROOF, "deterministic proof / write"),
         (CODE, "deterministic code"),
     ]
@@ -582,6 +582,8 @@ def _per_bug(runs: list[dict[str, str]]) -> list[dict[str, str]]:
             )
             for key in ("validated", "hidden_tests"):
                 vals = {r[key] for r in rs if r[key] in ("True", "False")}
+                if key == "hidden_tests" and "True" in vals and any(r[key] == "" for r in rs):
+                    vals.add("False")  # a run that made no fix is a miss
                 row[key] = vals.pop() if len(vals) == 1 else ("some" if vals else "")
         out.append(row)
     return out
@@ -608,7 +610,8 @@ def results(model: str = "gpt-6-luna") -> str:
 
     baseline = sorted((r for r in every if not r.get("arm")), key=lambda r: r["bug"])  # the first full run
     # The headline is the latest arm that re-ran the whole catalog (`make eval-full`), else the baseline.
-    total = len(load_catalog())
+    # Bugs added to the catalog after the first full run have no results yet and must not demote a full sweep.
+    total = len({r["bug"] for r in baseline}) or len(load_catalog())
     full_arms = sorted(
         {
             r["arm"]
@@ -620,9 +623,9 @@ def results(model: str = "gpt-6-luna") -> str:
     head = full_arms[-1] if full_arms else None
     head_runs = [r for r in every if r.get("arm") == head] if head else baseline
     seeds = max(Counter(r["bug"] for r in head_runs).values(), default=1)
-    # Arms run after the headline that re-ran a bug with as many seeds replace that bug's cells, so the grid shows
-    # each bug's latest full-strength run (one-seed spot checks never replace three seeds). Context-engineering
-    # arms measure tokens, not fixes: they stay in the report.
+    # The headline is one sweep of one version. Arms run later that re-ran some bugs with as many seeds get their own
+    # before → after panel and never replace the sweep's cells. Context-engineering arms measure tokens, not fixes:
+    # they stay in the report.
     head_end = max((r.get("eval", "") for r in head_runs), default="")
     later = [
         r
@@ -637,8 +640,7 @@ def results(model: str = "gpt-6-luna") -> str:
     for r in later:
         by_bug_later.setdefault(r["bug"], []).append(r)
     upd = {b: rs for b, rs in by_bug_later.items() if len(rs) >= seeds}
-    runs = [r for r in head_runs if r["bug"] not in upd] + [r for rs in upd.values() for r in rs]
-    upd_commits = sorted({r.get("commit", "") for rs in upd.values() for r in rs})
+    runs = head_runs
     rows = _per_bug(runs)  # one row per bug; a lane is "some" when only some of its seeds passed
     if upd:  # the panel: before (the headline run) → after the fixes, on the bugs re-run with as many seeds
         arm = sorted((r for r in later if r["bug"] in upd), key=lambda r: r["bug"])
@@ -654,14 +656,15 @@ def results(model: str = "gpt-6-luna") -> str:
     exact = sum(r["rca"] == "exact" for r in runs)
     near = exact + sum(r["rca"] == "directional" for r in runs)
     cat = sum(t(r["category_ok"]) for r in runs)
-    hid = [r for r in runs if r["hidden_tests"] in ("True", "False")]
-    hid_ok = sum(t(r["hidden_tests"]) for r in hid)
     costs = sorted(float(r["usd"]) for r in runs)
     median = costs[len(costs) // 2] if costs else 0.0
 
     ours = {r["bug"]: get_bug(r["bug"]).expected_outcome == "pr" for r in runs}
     code = [r for r in runs if ours[r["bug"]]]
-    val = sum(t(r["validated"]) for r in code)
+    # as score.py defines them: every attempt at a code bug counts, and a validated fix for a bug that isn't ours is wrong
+    fixed = sum(t(r["hidden_tests"]) for r in code)
+    approved = [r for r in runs if t(r["validated"])]
+    wrong = sum(not ours[r["bug"]] or not t(r["hidden_tests"]) for r in approved)
 
     def frac(a: int, b: int) -> str:
         return f"{round(100 * a / b)}%" if seeds > 1 and b else f"{a}/{b}"
@@ -686,18 +689,17 @@ def results(model: str = "gpt-6-luna") -> str:
             if head_runs[0].get("commit")
             else f"code of {_eval_date(head_runs)}"
         )
-        + (f" + {', '.join(upd_commits)} for {len(upd)} bugs re-run after the fixes (•)" if upd else "")
         + f" · {path.parent.relative_to(ROOT)} · drawn by make readme-assets",
         15,
         MUTE,
         500,
     )
     stats = [
-        ("root cause right or close", frac(near, n), ACCENT2),
+        ("correct fix, every attempt", frac(fixed, len(code)), OK),
+        ("validated but wrong", frac(wrong, len(approved)), "#F59E0B"),
         ("root cause exact", frac(exact, n), OK),
+        ("root cause right or close", frac(near, n), ACCENT2),
         ("category right", frac(cat, n), ACCENT),
-        ("code bugs: fix validated", frac(val, len(code)), OK),
-        ("hidden tests pass", frac(hid_ok, len(hid)), "#F59E0B"),
         ("median cost per run", f"${median:.3f}", MUTE),
     ]
     cw, gap = 200, 16
@@ -724,7 +726,7 @@ def results(model: str = "gpt-6-luna") -> str:
         body += text(
             x + cell / 2,
             gy - 12,
-            r["bug"][-3:] + (" •" if r["bug"] in upd else ""),
+            r["bug"][-3:],
             11,
             MUTE if ours[r["bug"]] else ACCENT2,
             600,
@@ -789,12 +791,10 @@ def _arm_panel(
     commits = {a: raw[a][0].get("commit", "") for a in order}
 
     def rates(rs: list[dict[str, str]]) -> tuple[str, str]:
-        hid = [r for r in rs if r["hidden_tests"] in ("True", "False")]
         near = sum(r["rca"] in ("exact", "directional") for r in rs)
-        ok = sum(r["hidden_tests"] == "True" for r in hid)
-        if len(rs) > len({r["bug"] for r in rs}):  # seeded: rates, not counts
-            return f"{round(100 * near / len(rs))}%", f"{round(100 * ok / max(1, len(hid)))}%"
-        return str(near), str(ok)
+        code = [r for r in rs if r["expects_fix"] == "True"]  # every attempt: making no fix is a miss
+        ok = sum(r["hidden_tests"] == "True" for r in code)
+        return f"{near} of {len(rs)}", f"{ok} of {len(code)}"
 
     body = f'<line x1="56" y1="{y0}" x2="{w - 56}" y2="{y0}" stroke="{LINE}"/>'
     body += text(
@@ -812,7 +812,7 @@ def _arm_panel(
         a_near, a_hid = rates(raw[a])
         line = (
             f"{a} ({commits[a]}), {len(mine)} bugs: root cause right or close {b_near} → {a_near}  ·  "
-            f"hidden tests pass {b_hid} → {a_hid}"
+            f"correct fixes {b_hid} → {a_hid}"
         )
         body += text(56, y, line, 13.5, ACCENT2, 600)
         y += 22
@@ -838,6 +838,8 @@ def _arm_panel(
             )
             for li, (_, key) in enumerate(lanes):
                 v = row[key] if row else ""
+                if key == "validated" and row and row["expects_fix"] != "True":
+                    v = ""  # as in the grid: nothing to fix, so a validated fix is not a success
                 xx, yy = x + j * (cell + cg), gy + li * (cell + cg)
                 col = colors.get(v)
                 body += (

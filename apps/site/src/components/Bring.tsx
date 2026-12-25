@@ -52,7 +52,7 @@ const SLOTS: Slot[] = [
       {
         name: "Clef",
         icon: "split",
-        note: "Cloudflare's decision models on Workers AI. If a call fails, your LLM answers it instead.",
+        note: "Cloudflare's decision models on Workers AI. If a call fails, your LLM answers it instead, which is what happened throughout our evaluation.",
         lines: [
           [".env", "CLOUDFLARE_ACCOUNT_ID="],
           [".env", "CLOUDFLARE_API_KEY="],
@@ -85,7 +85,7 @@ const SLOTS: Slot[] = [
       {
         name: "MiniRide",
         icon: "car",
-        note: "The demo app that comes with the project, with bugs ready to trigger. Nothing to set.",
+        note: "Our demo app, with bugs ready to trigger. Its backend is a private repository, so running it needs access from us.",
         lines: [],
       },
       {
@@ -105,7 +105,7 @@ const SLOTS: Slot[] = [
       {
         name: "Bundled",
         icon: "wave",
-        note: "make up starts Loki, Jaeger and Prometheus next to the app. Nothing to set.",
+        note: "make up starts Loki, Jaeger and Prometheus in Docker next to the demo app. Nothing to set.",
         lines: [],
       },
       {
