@@ -1000,3 +1000,14 @@ exported.
   (status `max_budget`), instead of the cap being compared only after the run.
 - **CI**: every action pinned by commit SHA (Dependabot keeps them current); an `audit` job runs `pip-audit`
   over the locked Python packages and `pnpm audit --prod` for the dashboard and both SDKs (all clean today).
+
+## Site: architecture section redrawn (2026-12-25)
+
+The four stacked plates on the home page are replaced by two connected drawings, in the site's own palette:
+
+- **System map** (`apps/site/src/components/SystemMap.tsx`): MiniRide → signals → evidence → DebugAssist → policy
+  gate → outcomes on one isometric plane, placed in the order data moves. Packets travel the lanes; each part opens
+  a note on hover, focus or tap. Below 1024 px it is a list with the same text.
+- **Core stack** (`CoreStack.tsx`): plan, decisions, agents, proof, policy gate and sandbox as an exploded stack,
+  each wired to its explanation. The decisions entry says that the LLM fallback answered every call so far.
+- `iso.tsx` is the shared drawing kit. Server, tool and template counts still come from `facts()` at build time.
